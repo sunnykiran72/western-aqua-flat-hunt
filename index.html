@@ -572,7 +572,7 @@ function initCarousel(box){const tr=box.querySelector(".ph-track,.lb-track");if(
   ctl.innerHTML=`<button type="button" class="cz-btn cz-prev" aria-label="Previous photo">‹</button><button type="button" class="cz-btn cz-next" aria-label="Next photo">›</button><span class="cz-count" aria-live="polite"></span><div class="cz-dots"></div>`;
   box.appendChild(ctl);
   const idx=()=>Math.round(tr.scrollLeft/Math.max(1,tr.clientWidth));
-  const go=i=>{const n=items().length;i=(i+n)%n;tr.scrollTo({left:i*tr.clientWidth,behavior:"smooth"})};
+  const go=i=>{const n=items().length,cur=idx();i=(i+n)%n;tr.scrollTo({left:i*tr.clientWidth,behavior:Math.abs(i-cur)>1?"auto":"smooth"});if(Math.abs(i-cur)>1)setTimeout(paint,30)};
   const paint=()=>{const n=items().length,i=Math.min(idx(),n-1);ctl.querySelector(".cz-count").textContent=(i+1)+" / "+n;
     const d=ctl.querySelector(".cz-dots");if(d.childElementCount!==n)d.innerHTML=items().map((_,k)=>`<button type="button" aria-label="Photo ${k+1}"></button>`).join("");
     [...d.children].forEach((b,k)=>{b.classList.toggle("on",k===i);b.onclick=e=>{e.stopPropagation();go(k)}})};
