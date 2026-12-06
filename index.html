@@ -160,20 +160,23 @@ a{color:var(--accent)}
 .lb .cz-btn{width:44px;height:44px;font-size:30px}
 .lb .cz-count{bottom:-28px;right:50%;transform:translateX(50%)}
 .lb .cz-dots{bottom:8px}
-.lqbar{font-size:12.5px;line-height:1.4;padding:8px 14px;font-weight:600}
+.lqbar{font-size:11.5px;line-height:1.3;padding:5px 12px;font-weight:600}
 .lq-p{background:#fff4dc;color:#7a4b00;border-bottom:1px solid #f0c66b}
 .lq-a{background:#fde4e1;color:#8a2219;border-bottom:1px solid #f1a39b}
-.card.lqc-p{border:2px solid #f0b94a}
-.card.lqc-a{border:2px solid #e2685c}
-.rchk{margin-top:8px;font-size:12.5px;line-height:1.5;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.card.lqc-p{border:1.5px solid #f0b94a}
+.card.lqc-a{border:1.5px solid #e2685c}
+.rchk{margin-top:6px;font-size:11.5px;line-height:1.5;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
 .rchk.ok{color:var(--good);font-weight:700}
 .rchk.miss span{color:var(--muted);font-weight:600}
-.rchk.miss em{font-style:normal;background:#fff4dc;color:#7a4b00;border:1px solid #f0d08f;border-radius:999px;padding:1px 8px;font-weight:600}
+.rchk.miss em{font-style:normal;background:#fff4dc;color:#7a4b00;border:1px solid #f0d08f;border-radius:999px;padding:0 7px;font-weight:600}
 .how{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:13.5px;line-height:1.55}
 .how summary{cursor:pointer;font-weight:700;color:var(--accent)}
 .how p{margin:8px 0}.how ol{margin:6px 0 8px;padding-left:20px}.how li{margin:2px 0}
 .pin.ppin{box-shadow:0 0 0 2.5px #f0a920}
 .pin.papx{box-shadow:0 0 0 2px #d6574b;border-style:dashed}
+.rank.also{background:#e7f0ff;color:#1f4f99}
+.sec{font-size:15px;margin:10px 2px 0;color:var(--fg)}
+.sec small{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:2px}
 .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .facts div{padding:8px 10px;display:flex;flex-direction:column;gap:1px;min-width:0}
 .facts div{background:var(--surface)}
@@ -434,7 +437,7 @@ function listingRows(t){
 <td>${esc(r.furn)}</td>
 <td>${r.park==="cb"?'<span class="pill ok">Car + bike</span>':'<span class="pill chk">Confirm bike</span>'}</td>
 <td style="white-space:nowrap">${esc(r.posted)}</td>
-<td class="notes">${r.x?`<b>#${r.x.rank}</b> `:""}${(()=>{const g=geoOf(r);return g?`<b>${esc(distLabel(r))}</b><br>${esc(g[3]||"")} <i>(${QUAL[g[2]]})</i><br>`:""})()}${r.metro?`<b>${esc(r.metro)}</b><br>`:""}${esc(r.notes)}</td>
+<td class="notes">${r.x?`<b>${r.x.also?"Also good":"#"+r.x.rank}</b> `:""}${(()=>{const g=geoOf(r);return g?`<b>${esc(distLabel(r))}</b><br>${esc(g[3]||"")} <i>(${QUAL[g[2]]})</i><br>`:""})()}${r.metro?`<b>${esc(r.metro)}</b><br>`:""}${esc(r.notes)}</td>
 <td><a href="${r.url}" target="_blank" rel="noopener">Open</a><br><a href="${r.dir}" target="_blank" rel="noopener">Directions</a></td></tr>`).join("")}</tbody></table>`;
 }
 const postedTs=p=>{const m=String(p).match(/(\d{1,2}) ([A-Z][a-z]{2})(?: (\d{4}))?/);return m?Date.parse(m[1]+" "+m[2]+" "+(m[3]||"2026")):null};
@@ -452,12 +455,12 @@ const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 const OUT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
 const site=u=>u.includes("nobroker")?"NoBroker":u.includes("housing.com")?"Housing.com":u.includes("squareyards")?"Squareyards":"listing";
 function listingCards(t){
-  return `<div class="cards">${rowsOf(t).map(r=>{
+  let alsoShown=false;return `<div class="cards">${rowsOf(t).map(r=>{const head=(r.x&&r.x.also&&!alsoShown&&!sortKey)?(alsoShown=true,`<h2 class="sec">Also worth checking <small>miss one small rule – shown on each card</small></h2>`):"";
     const ask=r.maint===null;
     const split=ask?`Rent ${inr(r.rent)} · maintenance not stated, ask the owner`:r.maint===0?`Rent ${inr(r.rent)} · maintenance included`:`Rent ${inr(r.rent)} + maintenance ${inr(r.maint)}`;
-    const gq=(geoOf(r)||[0,0,"a"])[2];return `<article class="card${r.soc?" is-soc":""} lqc-${gq}" data-key="${esc(keyOf(r.url)||"")}">${photoStrip(r)}${lqBar(r)}<div class="card-body">
-  <div class="card-head">${r.x&&ORIGIN.office?`<span class="rank">#${r.x.rank}</span><span class="dist verified">${CHECK}${esc(r.x.drive)}</span>`:r.x?`<span class="rank">#${r.x.rank}</span><span class="dist">${PIN}${distLabel(r)}</span>`:`<span class="dist">${PIN}${distLabel(r)}</span>`}<div class="tags">${r.soc?'<span class="pill ok">Society</span>':""}${ask?'<span class="pill chk">Ask maintenance</span>':""}</div></div>
-  <div><h3 class="name">${esc(r.name)}</h3><div class="loc">${esc(r.loc)}</div>${(()=>{const g=geoOf(r);return g?`<div class="addr">${PIN}<span>${esc(g[3]||r.loc)}<em class="q q${g[2]}">${QUAL[g[2]]}</em></span></div>`:""})()}${r.metro?`<div class="metro">${TRAIN}${esc(r.metro)}</div>`:""}${ruleLine(r)}</div>
+    const gq=(geoOf(r)||[0,0,"a"])[2];return head+`<article class="card${r.soc?" is-soc":""} lqc-${gq}" data-key="${esc(keyOf(r.url)||"")}">${photoStrip(r)}${lqBar(r)}<div class="card-body">
+  <div class="card-head">${r.x&&r.x.also?`<span class="rank also">Also good</span><span class="dist">${PIN}${distLabel(r)}</span>`:r.x&&ORIGIN.office?`<span class="rank">#${r.x.rank}</span><span class="dist verified">${CHECK}${esc(r.x.drive)}</span>`:r.x?`<span class="rank">#${r.x.rank}</span><span class="dist">${PIN}${distLabel(r)}</span>`:`<span class="dist">${PIN}${distLabel(r)}</span>`}<div class="tags">${r.soc?'<span class="pill ok">Society</span>':""}${ask?'<span class="pill chk">Ask maintenance</span>':""}</div></div>
+  <div><h3 class="name">${esc(r.name)}</h3><div class="loc">${esc(r.loc)}</div>${(()=>{const g=geoOf(r);return g?`<div class="addr">${PIN}<span>${esc(g[3]||r.loc)}${g[2]==="b"?`<em class="q qb">✓ Exact on Google Maps</em>`:""}</span></div>`:""})()}${r.metro?`<div class="metro">${TRAIN}${esc(r.metro)}</div>`:""}${ruleLine(r)}</div>
   <div class="money${ask?" ask":""}"><b>${inr(ask?r.rent:r.total)}${ask?"+":""}</b><span class="per">${ask?"/month + maintenance":"/month all-in"}</span><span class="split">${split}</span></div>
   <div class="facts">
     <div><span>Type</span><b>${/3-bhk|3BHK/i.test(r.url+r.name)?"3BHK":/2-5-bhk|2\.5/i.test(r.url+r.name)?"2.5BHK":"2BHK"}</b></div>
@@ -589,7 +592,7 @@ document.getElementById("addrForm").onsubmit=async e=>{e.preventDefault();const 
   catch(err){locMsg("Search failed. Check your internet and try again.")}};
 
 // ---- How Top picks are chosen: the same rules run here for every flat, so the split is reproducible ----
-const TODAY=Date.parse("6 Dec 2026"),TOPN=20;
+const TODAY=Date.parse("6 Dec 2026"),TOPN=20,ALSON=12;
 const WHY={"94ea2414": "Close, cheapest all-in for its size, and has a lift.", "c3c7074c": "One of the closest flats, in Prashanth Nagar off Police Colony Road. Posted 4 Dec.", "e4f127ed": "Very close, on Gachibowli–Miyapur Road. Dedicated car and bike slots. Listed by a broker.", "8cd8149c": "Lowest all-in price near the office. Posted 5 Dec, so it's fresh.", "7d090a21": "Best value: 1,575 sqft for ₹26,000 with no maintenance on top.", "7b58064c": "Close by in Raghavendra Colony, at a fair price.", "b301071f": "Largest 2BHK nearby, at 1,600 sqft (close to 2.5BHK size).", "59ef12fb": "About 1.2 km from HITEC City metro, in Ayyappa Society.", "a84b0455": "No extra maintenance, in a quiet lane in Sri Ramnagar.", "472b5e65": "Good price. Rent is negotiable.", "258c029d": "The only large gated township in budget, with a lift, gym and pool.", "0f2b25cb": "Lift and play area, in the APGOs society area.", "afda5858": "Closest 3BHK, with no extra maintenance.", "7edf1e02": "Good-value 3BHK at ₹30,000 all-in.", "43ca2fd6": "3BHK with a lift.", "302c1a10": "Biggest 3BHK here (1,580 sqft) with a lift. Exactly at the cap. Vegetarians preferred."};
 const GENERIC_NAME=/^(apartment|standalone|stand alone|standlone|independent)/i;
 const bhkOf=r=>/3-bhk|3BHK/i.test(r.url+r.name)?3:/2-5-bhk|2\.5/i.test(r.url+r.name)?2.5:2;
@@ -615,15 +618,19 @@ function buildTop(){const seen={},pool=[];
   for(const id of ["two","twohalf","three","metro"]){const t=TABS.find(x=>x.id===id);if(!t)continue;
     for(const raw of t.rows){const r=rowObj(raw);const k=keyOf(r.url)||"sy:"+r.name;if(seen[k])continue;seen[k]=1;if(passes(r))pool.push({r,raw,s:scoreOf(r)})}}
   ELIG=pool.length;pool.sort((a,b)=>a.s-b.s);const top=pool.slice(0,TOPN);
+  const soft=(r)=>{const c=checks(r),g=geoOf(r),age=ageOf(r),bad=c.map((x,i)=>x.ok?null:i).filter(i=>i!=null);if(bad.length!==1||!g||g[5]==null)return false;const i=bad[0];
+    return (i===3&&g[2]==="p")||(i===2&&g[4]<=7.5)||(i===6&&age!=null&&age<=45)||(i===5&&r.sqft>=900)};
+  const seen2={},alsoPool=[];for(const id of ["two","twohalf","three","metro"]){const t=TABS.find(x=>x.id===id);if(!t)continue;
+    for(const raw of t.rows){const r=rowObj(raw);const k=keyOf(r.url)||"sy:"+r.name;if(seen2[k]||passes(r))continue;seen2[k]=1;if(r.maint!=null&&r.total<=35000&&soft(r))alsoPool.push({r,raw,s:scoreOf(r)})}}
+  alsoPool.sort((a,b)=>a.s-b.s);const also=alsoPool.slice(0,ALSON);
   TOPKEYS=Object.fromEntries(pool.map((o,i)=>[keyOf(o.r.url),i+1]));
-  TABS.find(t=>t.id==="top").rows=top.map((o,i)=>{const r=o.r,g=geoOf(r),raw=o.raw.slice(0,14);while(raw.length<14)raw.push("");
+  const mk=(o,i,grp)=>{const r=o.r,g=geoOf(r),raw=o.raw.slice(0,14);while(raw.length<14)raw.push("");
     raw[2]=g[4];raw[3]="";raw[10]=WHY[keyOf(r.url)]||autoWhy(r);
-    raw[14]={rank:String(i+1),drive:g[5]+" min drive · "+g[4]+" km",addr:g[3],dir:"https://www.google.com/maps/dir/?api=1&destination="+g[0]+","+g[1]+"&travelmode=driving"};return raw})}
-function ruleLine(r){if(TABS&&cur==="top")return `<div class="rchk ok">✓ Passes all 8 Top-pick rules · score rank #${r.x?r.x.rank:""}</div>`;
-  const k=keyOf(r.url);if(passes(r)){const n=TOPKEYS[k];return `<div class="rchk ok">✓ Passes all 8 Top-pick rules${n<=TOPN?` · Top pick #${n}`:` · score rank #${n} (outside the top ${TOPN})`}</div>`}
-  return `<div class="rchk miss"><span>Not a Top pick:</span>${checks(r).filter(c=>!c.ok).map(c=>`<em>${esc(c.bad)}</em>`).join("")}</div>`}
-const LQ={p:"Location not exact: this is the owner’s map pin. Google couldn’t find the building by name, so confirm the spot with the owner.",a:"Approximate location: only the area is known. Ask the owner for the exact address before you go."};
-function lqBar(r){const g=geoOf(r);if(!g)return `<div class="lqbar lq-a">⚠ No location on the listing. Ask the owner for the address.</div>`;return g[2]==="b"?"":`<div class="lqbar lq-${g[2]}">${g[2]==="a"?"⚠ ":"📍 "}${LQ[g[2]]}</div>`}
+    raw[14]={rank:grp?"":String(i+1),also:grp,drive:g[5]+" min drive · "+g[4]+" km",addr:g[3],dir:"https://www.google.com/maps/dir/?api=1&destination="+g[0]+","+g[1]+"&travelmode=driving"};if(grp)raw[10]=(checks(o.r).find(c=>!c.ok)||{}).bad+". "+raw[10];return raw};
+  TABS.find(t=>t.id==="top").rows=top.map((o,i)=>mk(o,i,false)).concat(also.map((o,i)=>mk(o,i,true)))}
+function ruleLine(r){if(cur==="top"||passes(r))return "";const miss=checks(r).filter((c,i)=>!c.ok&&i!==3);return miss.length?`<div class="rchk miss"><span>Misses:</span>${miss.map(c=>`<em>${esc(c.bad)}</em>`).join("")}</div>`:""}
+const LQ={p:"Approx. location (owner’s pin) – confirm with owner",a:"Area only – ask owner for exact address"};
+function lqBar(r){const g=geoOf(r);if(!g)return `<div class="lqbar lq-a">⚠ No address – ask the owner</div>`;return g[2]==="b"?"":`<div class="lqbar lq-${g[2]}">${g[2]==="a"?"⚠ ":"📍 "}${LQ[g[2]]}</div>`}
 const HOW={
  top:()=>`<p>A flat is a Top pick only if it passes <b>all 8 rules</b>:</p><ol><li>Still live on NoBroker / Housing.com (re-checked 6 Dec)</li><li>Rent + maintenance known and ₹35,000 or less</li><li>Car <b>and</b> bike parking listed</li><li>6.5 km or less by road from Western Aqua (Google Maps)</li><li>Exact building found on Google Maps (so the location and drive time are certain)</li><li>Has a building name (easy to find)</li><li>1,000 sqft or more</li><li>Posted in the last 30 days</li></ol><p><b>${ELIG}</b> flats pass all 8. They are ranked by a score: drive time counts most, then all-in price, then size; lift, gym, pool and gated society move a flat up; 3BHKs get a small boost; older listings move down a little. The best <b>${Math.min(TOPN,ELIG)}</b> are shown here. The others carry a green “Passes all 8 rules” tag in their own tab.</p>`,
  two:()=>`<p>Every 2BHK that is: within 7.5 km by road of the office (Google Maps), ₹35,000 or less all-in, has car parking listed, has security, was posted Oct–Dec and was still live on 6 Dec. Flats farther than 7.5 km are in <b>Farther</b>; flats without stated maintenance are in <b>Verify</b>.</p><p>Each card says whether it passes the Top-pick rules, and if not, exactly which ones it misses.</p>`,
@@ -634,7 +641,7 @@ const HOW={
  edge:()=>`<p>Fit the budget and parking rules, but are more than 7.5 km by road from the office (Google Maps), or near metro stations far from the office.</p>`,
  soc:()=>`<p>Named gated communities. “In budget” ones regularly have flats under ₹35k, so watch for new listings.</p>`,
  map:()=>`<p>Dark numbered pins are Top picks. Pin colours: blue = 2BHK, purple = 3BHK. An <b>amber ring</b> means the owner’s pin (not exact); <b>faded with a red dashed ring</b> means approximate (area only).</p>`};
-function howBox(t){const f=HOW[t.id];return f?`<details class="how"><summary>How this list was chosen</summary>${f()}</details>`:""}
+function howBox(t){return "";const f=HOW[t.id];return f?`<details class="how"><summary>How this list was chosen</summary>${f()}</details>`:""}
 function render(){
   const SHORT={top:"⭐ Top picks",map:"🗺 Map",metro:"Near metro",verify:"Verify",edge:"Farther",soc:"Societies"};
   const ORDER=["top","two","twohalf","three","map","metro","verify","edge","soc"];
