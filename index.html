@@ -130,6 +130,9 @@ a{color:var(--accent)}
 .q{font-style:normal;font-size:11.5px;font-weight:600}
 .qb{color:var(--good)}.qp{color:var(--accent)}.qa{color:var(--warn)}
 .pin.papx{opacity:.55;border-style:dashed}
+.tthumb{position:relative;float:left;margin:0 10px 4px 0;width:72px;height:54px;border:0;padding:0;border-radius:8px;overflow:hidden;cursor:zoom-in;background:#e9edf1}
+.tthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.tthumb span{position:absolute;right:3px;bottom:3px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;border-radius:5px;padding:0 4px}
 .ph{position:relative;background:#e9edf1}
 .ph-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .ph-track::-webkit-scrollbar{display:none}
@@ -440,7 +443,7 @@ function listingRows(t){
   const rows=rowsOf(t);
   const cols=[["name","Society"],["km","Km"],["rent","Rent"],["maint","Maint."],["total","Total"],["sqft","Sqft"],["furn","Furnishing"],["park","Parking"],["posted","Posted"],["notes","Notes"]];
   return `<table><thead><tr>${cols.map(([k,l])=>`<th data-k="${k}">${l}${sortKey===k?(sortDir>0?" ▲":" ▼"):""}</th>`).join("")}<th>Listing</th></tr></thead><tbody>${rows.map(r=>`<tr>
-<td><div class="name">${esc(r.name)} ${r.soc?'<span class="pill ok">Society</span>':""}</div><div class="loc">${esc(r.loc)}</div></td>
+<td>${(()=>{const ph=photosOf(r);return ph.length?`<button type="button" class="tthumb" data-k="${esc(keyOf(r.url)||"")}" aria-label="View ${ph.length} photos"><img src="${ph[0].src}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"><span>${ph.length}</span></button>`:""})()}<div class="name">${esc(r.name)} ${r.soc?'<span class="pill ok">Society</span>':""}</div><div class="loc">${esc(r.loc)}</div></td>
 <td class="num">${r.km}${r.kmNote?' <span class="loc">'+r.kmNote+"</span>":""}</td>
 <td class="num">${inr(r.rent)}</td>
 <td class="num">${r.maint===null?'<span class="pill chk">Ask</span>':r.maint===0?"Incl.":inr(r.maint)}</td>
@@ -590,6 +593,7 @@ function render(){
   if(LMAP){LMAP.remove();LMAP=null}
   panel.innerHTML=`<p class="intro">${esc(t.intro)}</p>${t.soc?"":sel}<div class="tablebox">${t.soc?socRows(t):listingRows(t)}</div>${t.soc?socCards(t):listingCards(t)}`;
   panel.querySelectorAll(".card .ph-item").forEach(b=>b.onclick=()=>{const k=b.closest(".card").dataset.key;let row=null;for(const t of TABS){if(t.soc||t.map)continue;row=rowsOf(t).find(x=>keyOf(x.url)===k);if(row)break}if(row)openLightbox(row,+b.dataset.i)});
+  panel.querySelectorAll(".tthumb").forEach(b=>b.onclick=()=>{const k=b.dataset.k;let row=null;for(const t of TABS){if(t.soc||t.map)continue;row=rowsOf(t).find(x=>keyOf(x.url)===k);if(row)break}if(row)openLightbox(row,0)});
   const s=panel.querySelector("#sort");if(s)s.onchange=()=>{sortKey=s.value||null;sortDir=s.value==="sqft"?-1:1;render()};
   panel.querySelectorAll("th[data-k]").forEach(th=>th.onclick=()=>{const k=th.dataset.k;sortDir=sortKey===k?-sortDir:1;sortKey=k;render()});
 }
