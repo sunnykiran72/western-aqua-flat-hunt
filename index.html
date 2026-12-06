@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f6b6e">
+<title>Western Aqua Flat Hunt</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+/* Layout: header + summary strip, tab bar, one scrollable table per tab */
+:root{
+  --bg:#f6f7f9; --surface:#ffffff; --fg:#17202b; --muted:#5d6b7a; --line:#dde2e8;
+  --accent:#0f6b6e; --accent-soft:#e1f0f0; --good:#1c7c3c; --good-soft:#e3f3e8;
+  --warn:#9a5b00; --warn-soft:#fbeed6; --bad:#a3302a; --bad-soft:#f8e1df;
+  --display:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif; --body:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#11161c; --surface:#18202a; --fg:#e6ebf0; --muted:#97a4b2; --line:#2a3542;
+  --accent:#5cc3c6; --accent-soft:#163536; --good:#6fd08f; --good-soft:#173322;
+  --warn:#f0b35a; --warn-soft:#3a2b12; --bad:#f08a82; --bad-soft:#3b1d1b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11161c; --surface:#18202a; --fg:#e6ebf0; --muted:#97a4b2; --line:#2a3542;
+  --accent:#5cc3c6; --accent-soft:#163536; --good:#6fd08f; --good-soft:#173322;
+  --warn:#f0b35a; --warn-soft:#3a2b12; --bad:#f08a82; --bad-soft:#3b1d1b; color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:14px;line-height:1.5}
+.wrap{max-width:1280px;margin:0 auto;padding-block:28px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:20px}
+h1{font-family:var(--display);font-size:1.8rem;margin:0;text-wrap:balance}
+.sub{color:var(--muted);margin:4px 0 0;max-width:72ch}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.rule{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.rule b{display:block;font-family:var(--display);font-size:1.05rem}
+.rule span{color:var(--muted);font-size:12.5px}
+.note{background:var(--warn-soft);color:var(--fg);border-radius:8px;padding:10px 14px;font-size:13px}
+.note strong{color:var(--warn)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.tabs button{font:inherit;font-weight:600;background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);padding:8px 12px;cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--accent);border-color:var(--accent)}
+.tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.count{font-weight:500;font-size:12px;background:var(--accent-soft);color:var(--accent);border-radius:10px;padding:1px 7px;margin-left:4px}
+.intro{color:var(--muted);margin:0 0 10px;max-width:90ch}
+.tablebox{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;min-width:1100px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);background:var(--surface);position:sticky;top:0;cursor:pointer;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.num{text-align:right;white-space:nowrap}
+td.total{font-weight:600}
+.name{font-weight:600}
+.loc{color:var(--muted);font-size:12.5px}
+.pill{display:inline-block;font-size:11.5px;font-weight:600;border-radius:10px;padding:1px 8px;white-space:nowrap}
+.ok{background:var(--good-soft);color:var(--good)}
+.chk{background:var(--warn-soft);color:var(--warn)}
+.no{background:var(--bad-soft);color:var(--bad)}
+.notes{font-size:12.5px;max-width:280px}
+a{color:var(--accent)}
+.foot{color:var(--muted);font-size:12.5px;max-width:90ch}
+.foot summary{cursor:pointer;font-weight:600;color:var(--fg)}
+/* Sort bar + cards (used on phones) */
+.sortbar{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:13px;color:var(--muted)}
+.sortbar select{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.cards{display:none;flex-direction:column;gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(15,40,60,.05)}
+.card.is-soc{border-color:var(--good)}
+.card-body{padding:16px 16px 14px;display:flex;flex-direction:column;gap:12px}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.card-head .tags{display:flex;flex-wrap:wrap;gap:6px}
+.dist{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:600;color:var(--accent);white-space:nowrap}
+.dist svg{width:13px;height:13px;flex-shrink:0}
+.card .name{font-family:var(--display);font-size:1.15rem;font-weight:700;line-height:1.25;margin:0;text-wrap:balance}
+.card .loc{font-size:13px;margin-top:2px}
+.money{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
+.money b{font-family:var(--display);font-size:1.75rem;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.money .per{font-size:12.5px;color:var(--muted)}
+.money .split{flex-basis:100%;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.money.ask b{color:var(--warn)}
+.metro{display:inline-flex;align-items:center;gap:5px;margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:8px;padding:3px 8px}
+.metro svg{width:13px;height:13px;flex-shrink:0}
+.rank{font-family:var(--display);font-weight:700;font-size:13px;background:var(--fg);color:var(--surface);border-radius:8px;padding:3px 9px;line-height:1.3}
+.dist.verified{color:var(--good);margin-right:auto;margin-left:8px}
+.addr{display:flex;gap:5px;align-items:flex-start;font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.4}
+.addr svg{width:13px;height:13px;flex-shrink:0;margin-top:2px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.card-foot.two{flex-direction:column;align-items:stretch;gap:8px}
+.card-foot.two .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn.ghost{background:var(--surface);color:var(--accent);border:1.5px solid var(--accent)}
+
+#lmap{height:min(70vh,620px);min-height:380px;border-radius:14px;border:1px solid var(--line);overflow:hidden;background:var(--bg);z-index:0}
+.maperr{padding:24px;color:var(--muted)}
+.mapbar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.chipbtn{font:inherit;font-size:13px;font-weight:600;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+.chipbtn.on{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12.5px;color:var(--muted);align-items:center}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{font-style:normal}
+.legend .ring{width:16px;height:16px;border:1.5px dashed #0f6b6e;border-radius:50%;display:inline-block}
+#mapcount{margin-left:auto;font-weight:600}
+.pin{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.pin.p2{background:#2f7fd1}.pin.p3{background:#8a4fd0}.pin.psoc{box-shadow:0 0 0 2.5px #1c7c3c}
+.pin-top{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#17202b;color:#fff;font:700 12px/1 system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.legend .pin-top{width:20px;height:20px;font-size:10px}
+.pin-metro{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:5px;background:#d6332a;color:#fff;font:800 11px/1 system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.pin-office{display:inline-flex;align-items:center;justify-content:center;width:60px;height:26px;border-radius:8px;background:#0f6b6e;color:#fff;font:700 12px/1 system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.ring-l{background:transparent;border:0;box-shadow:none;color:#0f6b6e;font-weight:700}
+.ring-l:before{display:none}
+.pop{font:13px/1.45 system-ui,sans-serif;color:#17202b;min-width:190px}
+.pop-k{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#5d6b7a;font-weight:600}
+.pop-n{font-size:15px;display:block;margin:2px 0}
+.pop-l{color:#5d6b7a;font-size:12.5px}
+.pop-p{font-size:18px;font-weight:700;margin:6px 0 2px}.pop-p span{font-size:12px;font-weight:400;color:#5d6b7a}
+.pop-a{display:flex;gap:6px;margin-top:8px}
+.pop-a a{flex:1;text-align:center;padding:8px 0;border-radius:8px;border:1.5px solid #0f6b6e;color:#0f6b6e;font-weight:600;text-decoration:none}
+.pop-a a.on{background:#0f6b6e;color:#fff}
+.locbar{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.loc-now{font-size:13.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
+.loc-now b{color:var(--fg)}
+.linkbtn{font:inherit;font-size:13px;font-weight:600;color:var(--accent);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
+.loc-row{display:flex;flex-wrap:wrap;gap:8px}
+.locbtn{border:0;cursor:pointer;font:inherit;font-weight:600}
+.addrform{display:flex;gap:6px;flex:1 1 220px;min-width:0}
+.addrform input{flex:1;min-width:0;font:inherit;font-size:16px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg)}
+.addrform .btn{cursor:pointer;font:inherit;font-weight:600}
+.locmsg{margin:0;font-size:12.5px;color:var(--accent)}
+.locmsg:empty{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.pin-you{display:inline-flex;align-items:center;justify-content:center;width:46px;height:24px;border-radius:8px;background:#d97706;color:#fff;font:700 12px/1 system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.facts div{padding:8px 10px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.facts div+div{border-left:1px solid var(--line)}
+.facts span{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.facts b{font-size:13px;font-weight:600;overflow-wrap:normal;word-break:normal}
+.facts b.good{color:var(--good)}
+.facts b.warn{color:var(--warn)}
+.card .notes{max-width:none;color:var(--muted);margin:0;font-size:13.5px;line-height:1.5}
+.card-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;background:var(--bg);border-top:1px solid var(--line)}
+.card-foot small{font-size:12px;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;background:var(--accent);color:var(--surface);font-weight:600;font-size:14px;text-decoration:none;border-radius:10px;padding:0 18px;white-space:nowrap}
+.btn svg{width:14px;height:14px}
+.btn:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+@media (max-width:760px){
+  body{font-size:15px}
+  .wrap{padding-block:18px 36px;gap:16px}
+  h1{font-size:1.5rem}
+  .sub{font-size:13.5px}
+  .rules{display:flex;flex-wrap:wrap;gap:6px}
+  .rule{padding:4px 10px;border-radius:999px}
+  .rule b{font-family:var(--body);font-size:12.5px;font-weight:600}
+  .rule span{display:none}
+  .note{font-size:13px}
+  .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;border-bottom:0;padding-block:4px}
+  .tabs button{display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;padding:8px 6px;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:13.5px}
+  .tabs .count{margin-left:0}
+  .lbl-full{display:none}
+  .tabs button:last-child{grid-column:1/-1}
+  .tabs button:first-child{grid-column:span 2}
+  .tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+  .tabs button[aria-selected="true"] .count{background:var(--surface);color:var(--accent)}
+  .tablebox{display:none}
+  .cards{display:flex}
+}
+@media (max-width:380px){
+  .facts div{padding:8px 7px}
+  .facts span{font-size:9.5px;letter-spacing:.02em}
+  .facts b{font-size:12px;letter-spacing:-.01em}
+  .card-body{padding:14px 14px 12px}
+  .card-foot{padding:10px 14px}
+  .btn{padding:0 14px}
+  .tabs button{font-size:12.5px;padding:8px 3px;gap:3px}
+  .tabs .count{padding:1px 5px}
+}
+@media (min-width:761px){.sortbar{display:none}.lbl-short{display:none}}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Western Aqua Flat Hunt</h1>
+    <p class="sub">Gated rentals near Western Aqua, Whitefields, Kondapur. Checked 5 Dec 2026.</p>
+  </header>
+
+  <div class="rules">
+    <div class="rule"><b>≤ ₹35,000 all-in</b><span>Rent plus maintenance, a hard cap</span></div>
+    <div class="rule"><b>Car + bike parking</b><span>Both must be listed</span></div>
+    <div class="rule"><b>≤ 7–7.5 km</b><span>Driving distance from Western Aqua (Google Maps)</span></div>
+    <div class="rule"><b>2BHK / 2.5BHK first</b><span>3BHK in its own tab</span></div>
+  </div>
+
+  <div class="note"><strong>Before you call:</strong> most in-budget flats are single buildings with a guard. Real multi-block societies are marked <span class="pill ok">Society</span>. Ask about availability, exact maintenance and covered parking.</div>
+
+  <section class="locbar" aria-label="Distance starting point">
+    <div class="loc-now">Distances from <b id="originName">Western Aqua office</b> <button type="button" id="useOffice" class="linkbtn" hidden>Reset to office</button></div>
+    <div class="loc-row">
+      <button type="button" id="useMe" class="btn locbtn">Use my location</button>
+      <form id="addrForm" class="addrform"><label for="addr" class="sr">Area or address</label><input id="addr" type="search" placeholder="Or type an area" autocomplete="off" enterkeyhint="search"><button type="submit" class="btn ghost">Go</button></form>
+    </div>
+    <p id="locMsg" class="locmsg" role="status"></p>
+  </section>
+  <nav class="tabs" role="tablist" id="tabs"></nav>
+  <section id="panel" role="tabpanel"></section>
+
+  <details class="foot"><summary>How this was researched</summary>
+    <p>NoBroker: about 70 listing pages opened one by one. Housing.com: about 1,000 rentals scanned across Kondapur, Kothaguda, Hafeezpet, Masjid Banda, Madhapur, Gachibowli, Madeenaguda and KPHB, with every gated 2BHK, 2.5BHK and 3BHK checked. Squareyards: search pages only. 99acres blocked after the first Kondapur pages and MagicBricks blocks browser automation, so check those two by hand.</p>
+    <p>"Total" is rent plus stated maintenance. Distances marked "est." come from the locality's Google Maps distance, not the exact building. Many Housing.com brokers charge one month's rent as a one-time fee. On a computer, click a column header to sort.</p>
+  </details>
+</div>
+
+<script>
+const NB="https://www.nobroker.in/property/";
+// [name, locality, km, kmNote, rent, maint(null=not stated), sqft, furnishing, parking, posted, notes, url, flags]
+// parking: "cb"=car+bike listed, "c"=car only listed (confirm bike), flags: "soc" multi-block society
+const TABS=[
+{id:"top",label:"Top picks",intro:"The 14 flats most worth visiting, in priority order. Each address and drive time was checked on Google Maps from Western Aqua on 6 Dec, and each listing was confirmed as still live. Drive times are for normal traffic, so allow 5–10 minutes more at peak hours. Tap Directions to open the route.",rows:[
+["Balaji Residency (3BHK)", "Hanuman Nagar, Kondapur", 2.3, "", 32000, 0, 1350, "Semi", "cb", "28 Nov 2026", "Only 3BHK this close to the office, and no extra maintenance.", "https://www.nobroker.in/property/3-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-32000/8a9f8ad1722b350d01722c53afda5858/detail", "", "", {"rank": "1", "drive": "6 min drive · 2.3 km", "addr": "Balaji Residency, Hanuman Nagar, Kondapur 500084", "dir": "https://www.google.com/maps/dir/?api=1&origin=17.4524776,78.3696755&destination=17.4655593,78.3670969&travelmode=driving"}],
+["Dharani Residency", "Hanuman Nagar, Kothaguda", 2.0, "", 27500, 1900, 1200, "Semi", "cb", "2 Dec 2026", "Closest flat on the whole list, at a low total. Rent negotiable.", "https://www.nobroker.in/property/2-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-27500/8aa9b7cda2372d0401a238c9472b5e65/detail", "", "", {"rank": "2", "drive": "5 min drive · 2.0 km", "addr": "Near Gowthami Grammar School, Hanuman Nagar, Kondapur 500084", "dir": "https://www.google.com/maps/dir/?api=1&origin=17.4524776,78.3696755&destination=17.461884,78.366246&travelmode=driving"}],
+["Malliswari Residency", "Kondapur", 3.7, "", 26000, 0, 1575, "Unfurnished", "cb", "30 Nov 2026", "Best value: 1,575 sqft for ₹26,000 with no maintenance on top.", "https://www.nobroker.in/property/2-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-26000/8aa9b49d9caced9e019cad087d090a21/detail", "", "", {"rank": "3", "drive": "9 min drive · 3.7 km", "addr": "Plot 14/29–31, Kondapur Village 500084", "dir": "https://www.google.com/maps/dir/?api=1&origin=17.4524776,78.3696755&destination=17.47055341122163,78.36572252420594&travelmode=driving"}],
+["Rajvendra Residential", "Raghavendra Colony, Kondapur", 3.4, "", 30000, 2000, 1600, "Semi", "cb", "29 Nov 2026", "Largest 2BHK nearby, 1,600 sqft, close to 2.5BHK size.", "https://www.nobroker.in/property/2-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-30000/8a9f8b04937143560193715db301071f/detail", "", "", {"rank": "4", "drive": "8 min drive · 3.4 km", "addr": "Survey No 59, Kondapur Village 500084", "dir": "https://www.google.com/maps/dir/?api=1&origin=17.4524776,78.3696755&destination=17.474177978328758,78.36359577769744&travelmode=driving"}],
+["KVR Residency", "Raghavendra Colony, Kondapur", 3.4, "", 30000, 1000, 1400, "Semi", "c", "4 Dec 2026", "2BHK plus a servant room you can use as a study. Lift. Ask about a bike slot.", "https://www.nobroker.in/property/2-bhk-apartment-for-rent-in-1-110-a-84-kondapur-new-hafeezpet-raghavendra-colony-gachibowli-hyderabad-telangana-500084-india-hyderabad-for-rs-30000/8aa9a5fca0afc95701a0b213709f0005/detail", "", "", {"rank": "5", "drive": "8 min drive · 3.4 km", "addr": "1-110/A/84, Raghavendra Colony, Kondapur 500084", "dir": "https://www.google.com/maps/dir/?api=1&origin=17.4524776,78.3696755&destination=17.473458992597344,78.36342696100473&travelmode=driving"}],
+["Bhanu Township (Prajay City)", "Hafeezpet", 5.8, "", 28000, 2100, 1110, "Semi", "cb", "15 Nov 2026", "The only large gated township in budget: lift, gym and pool. Other units here run ₹27k–30k.", "https://www.nobroker.in/property/2-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-28000/8a9fab82769f290101769f33258c029d/detail", "soc", "", {"rank": "6", "drive": "15 min drive · 5.8 km", "addr": "Gerbera Block, Bhanu Township, Hafeezpet Rd 500049", "dir": "https://www.google.com/maps/dir/?api=1&origin=17.4524776,78.3696755&destination=17.4908786,78.3555484&travelmode=driving"}],
+["Sritha Horzone Apartment", "Raghavendra Colony, Kondapur", 3.3, "", 30000, 2000, 1250, "Semi", "cb", "2 Nov 2026", "Has a gym. Posted a month ago, so call to confirm.", "https://www.nobroker.in/property/2-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-30000/8aa9a184a19a517101a19b0a6b3f6c68/detail", "", "", {"rank": "7", "drive": "8 min drive · 3.3 km", "addr": "1-111/1/B/153, Raghavendra Colony, Kondapur 500084", "dir": "https://www.google.com/maps/dir/?api=1&origin=17.4524776,78.3696755&destination=17.472198,78.363442&travelmode=driving"}],
+["7 Colours Mansion", "JV Colony, Gachibowli", 3.1, "", 30000, 0, 1300, "Semi", "cb", "4 Dec 2026", "No extra maintenance. Quiet colony toward Gachibowli.", "https://www.nobroker.in/property/2-bhk-apartment-for-rent-in-jv-colony-hyderabad-for-rs-30000/8a9fb8827e86fdb9017e87a47da94f3c/detail", "", "", {"rank": "8", "drive": "10 min drive · 3.1 km", "addr": "JV Colony, Chhota Anjaiah Nagar, Gachibowli 500032", "dir": "https://www.google.com/maps/dir/?api=1&origin=17.4524776,78.3696755&destination=17.4449799,78.3596892&travelmode=driving"}],
+["SR Royal Orchid", "Ayyappa Society, Madhapur", 3.1, "", 30000, 3000, 1100, "Semi", "cb", "29 Nov 2026", "About 1.2 km from HITEC City metro.", "https://www.nobroker.in/property/2-bhk-apartment-for-rent-in-madhapur-hyderabad-for-rs-30000/8a9f85c38f3cd6f9018f3cfc59ef12fb/detail", "", "", {"rank": "9", "drive": "9 min drive · 3.1 km", "addr": "2-56/37/195, Ayyappa Society, Chanda Naik Nagar, Madhapur 500081", "dir": "https://www.google.com/maps/dir/?api=1&origin=17.4524776,78.3696755&destination=17.4552122,78.3910916&travelmode=driving"}],
+["Lakshmi Madhava Parkview", "JV Hills, Kondapur", 4.2, "", 29000, 2000, 1200, "Semi", "c", "23 Nov 2026", "Marked as a gated community on Housing.com. No brokerage. 2 open parking slots.", "https://housing.com/rent/19518865-1200-sqft-2-bhk-apartment-on-rent-in-kondapur-hyderabad", "", "", {"rank": "10", "drive": "12 min drive · 4.2 km", "addr": "Near Hill Crest Apartments, JV Hills, Kondapur 500084", "dir": "https://www.google.com/maps/dir/?api=1&origin=17.4524776,78.3696755&destination=17.471503,78.355202&travelmode=driving"}],
+["Indis Viva City", "Raja Rajeshwara Nagar, Kondapur", 3.9, "", 32600, null, 1200, "Semi", "c", "4 Dec 2026", "Big gated community. Fits only if maintenance is ₹2,400 or less, so call first. Broker charges one month's rent.", "https://housing.com/rent/21604254-1200-sqft-2-bhk-apartment-on-rent-in-kondapur-hyderabad", "soc", "", {"rank": "11", "drive": "11 min drive · 3.9 km", "addr": "Park Avenue Colony, Raja Rajeshwara Nagar, Kondapur 500084", "dir": "https://www.google.com/maps/dir/?api=1&origin=17.4524776,78.3696755&destination=17.468727,78.35743&travelmode=driving"}],
+["Himagiri Heights", "Hafeezpet", 5.4, "", 28000, 2000, 1255, "Semi", "cb", "3 Dec 2026", "Lift and play area.", "https://www.nobroker.in/property/2-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-28000/8aa9abc3a23b37a801a23b9c0f2b25cb/detail", "", "", {"rank": "12", "drive": "13 min drive · 5.4 km", "addr": "Himagiri Heights, Hafeezpet 500049 (found by name; the listing pin is the area centre)", "dir": "https://www.google.com/maps/dir/?api=1&origin=17.4524776,78.3696755&destination=Himagiri+Heights,+Hafeezpet,+Hyderabad&travelmode=driving"}],
+["Sukruthi Elite (3BHK)", "Allwyn Colony, Hafeezpet", 5.6, "", 30000, 1600, 1350, "Semi", "cb", "29 Nov 2026", "Good-value 3BHK with a lift.", "https://www.nobroker.in/property/3-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-30000/8a9fa6827cdf763d017cdfcc43ca2fd6/detail", "", "", {"rank": "13", "drive": "13 min drive · 5.6 km", "addr": "Indra Reddy Allwyn Colony, Hafeezpet 500049", "dir": "https://www.google.com/maps/dir/?api=1&origin=17.4524776,78.3696755&destination=17.488206645344583,78.35322281534255&travelmode=driving"}],
+["Dollfine Castle (3BHK)", "Manjeera Pipeline Rd, Hafeezpet", 5.5, "", 33000, 2000, 1580, "Semi", "cb", "19 Nov 2026", "Large 3BHK with a lift. Exactly at the cap. Vegetarians preferred.", "https://www.nobroker.in/property/3-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-33000/8a9fe6828783166401878343302c1a10/detail", "", "", {"rank": "14", "drive": "14 min drive · 5.5 km", "addr": "Dollfine Castle, Vinayaka Nagar, Hafeezpet 500049", "dir": "https://www.google.com/maps/dir/?api=1&origin=17.4524776,78.3696755&destination=17.4833686,78.3572444&travelmode=driving"}]
+]},
+{id:"map",label:"Map",intro:"Every flat with a map pin, around the office. Numbered dark pins are the Top picks (location checked on Google Maps). Other pins come from the listing itself and can be a little off. Tap any pin for price, size and buttons for the listing and directions.",map:true,rows:[]},
+{id:"two",label:"2BHK",intro:"Within about 6 km of the office by road, total ≤ ₹35k, and car parking listed. Includes a full NoBroker sweep of everything around the office on 6 Dec (distances for these are estimated from the listing's map pin). Flats marked “Confirm bike” list car parking only, so ask the owner about a bike slot.",rows:[
+["Bhanu Township (Prajay City)","Janapriya Nagar, Hafeezpet",4.6,"est.",30000,2500,1200,"Semi","c","updated 30 Oct 2026","Large gated township. Owner listing, no brokerage. 1 covered + 1 open slot. Listed over a month ago, so check it's still available.","https://housing.com/rent/21407005-1200-sqft-2-bhk-apartment-on-rent-in-hafeezpet-hyderabad","soc"],
+["Lakshmi Madhava Parkview","JV Hills, Kondapur",2.5,"est.",29000,2000,1200,"Semi","c","updated 23 Nov 2026","Marked as a gated community on Housing.com. 2 open parking slots. No brokerage.","https://housing.com/rent/19518865-1200-sqft-2-bhk-apartment-on-rent-in-kondapur-hyderabad"],
+["Dharani Residency","Hanuman Nagar, Kothaguda",2.0,"est.",27500,1900,1200,"Semi","cb","2 Dec 2026","Rent negotiable. Floor 3 of 5. Family or female tenants.",NB+"2-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-27500/8aa9b7cda2372d0401a238c9472b5e65/detail"],
+["7 Colours Mansion","JV Colony, Gachibowli",2.3,"",30000,0,1300,"Semi","cb","4 Dec 2026","Rent negotiable. No maintenance on top. 5-floor building.",NB+"2-bhk-apartment-for-rent-in-jv-colony-hyderabad-for-rs-30000/8a9fb8827e86fdb9017e87a47da94f3c/detail"],
+["Rajvendra Residential","Raghavendra Colony, Kondapur",3,"est.",30000,2000,1600,"Semi","cb","29 Nov 2026","Large 1,600 sqft, close to 2.5BHK size. Top floor (4 of 4).",NB+"2-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-30000/8a9f8b04937143560193715db301071f/detail"],
+["KVR Residency","Raghavendra Colony, Kondapur",3,"est.",30000,1000,1400,"Semi","c","4 Dec 2026","2BHK plus servant room. Rent cut from ₹33k. Lift, generator. Available 9 Dec. Family preferred.",NB+"2-bhk-apartment-for-rent-in-1-110-a-84-kondapur-new-hafeezpet-raghavendra-colony-gachibowli-hyderabad-telangana-500084-india-hyderabad-for-rs-30000/8aa9a5fca0afc95701a0b213709f0005/detail"],
+["Siri Dream Homes","Kondapur",3,"est.",26000,1500,1075,"Semi","cb","3 Dec 2026","Dedicated car and bike slots. Rent negotiable. Listed by a broker.",NB+"2-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-26000/8a9fae83948286c4019482ece4f127ed/detail"],
+["Aditya Neeladri Apartment","Sri Ramnagar Block C, Kondapur",3,"est.",30000,0,1050,"Unfurnished","cb","4 Dec 2026","No maintenance on top.",NB+"2-bhk-apartment-for-rent-in-sri-ramnagar-hyderabad-for-rs-30000/8aa9a839a23f1d9101a23f35a84b0455/detail"],
+["Apartment (name not listed)","Sri Ramnagar, Kondapur",3,"est.",30000,3000,1200,"Semi","cb","27 Nov 2026","Available 26 Dec.",NB+"2-bhk-apartment-for-rent-in-kondapur--hyderabad-for-rs-30000/8a9faf8399ff93360199ffda1f9e088d/detail"],
+["Jyoti Nilayam Apartment","Sai Nagar Rd 48, Madhapur",3.7,"est.",27000,1500,1100,"Semi","cb","25 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-madhapur-hyderabad-for-rs-27000/8a9fbb827eb93f70017eb9c21d434795/detail"],
+["Sumit Homes","Near Yashoda Hospital, Madhapur",3.7,"est.",25000,0,900,"Unfurnished","cb","15 Nov 2026","Small, 900 sqft.",NB+"2-bhk-apartment-for-rent-in-madhapur-hyderabad-for-rs-25000/8aa9b9769c217454019c224233c5519d/detail"],
+["Mani Bhushan","Sri Sai Nagar, Madhapur",3.7,"est.",35000,0,1200,"Semi","cb","4 Nov 2026","Exactly at the cap. Lift. Posted a month ago, so check it's still available.",NB+"2-bhk-apartment-for-rent-in-arunodaya-colony-park-hyderabad-for-rs-35000/8a9f8cc38e253f31018e25ccccc60543/detail"],
+["Ramya Enclave","Madhapur",3.7,"est.",30000,2500,1250,"Fully furnished","c","21 Nov 2026","Lift, AC, gas pipeline. Rent negotiable. Family preferred.",NB+"2-bhk-apartment-for-rent-in-madhapur-hyderabad-for-rs-30000/8a9f88038dd6518a018dd754ebdd76cf/detail"],
+["K Maheshwari Residence","TNGO Colony Ph-2, Gachibowli",4.5,"est.",32000,0,903,"Fully furnished","cb","3 Dec 2026","Small, 903 sqft.",NB+"2-bhk-apartment-for-rent-in-gachibowli-hyderabad-for-rs-32000/8aa9ba769cc8d2b8019ccb8688b7536f/detail"],
+["Sai Surya Residency","Madhapur, near HITEC City",3.7,"est.",25000,1750,1095,"Unfurnished","cb","3 Nov 2026","Listing says very near HITEC City.",NB+"2-bhk-apartment-for-rent-in-madhapur-hyderabad-for-rs-25000/8a9fa48394babe5c0194bb18e6d32415/detail"],
+["SR Royal Orchid","Ayyappa Society, Madhapur",3.7,"est.",30000,3000,1100,"Semi","cb","29 Nov 2026","About 1.2 km from HITEC City metro (est.).",NB+"2-bhk-apartment-for-rent-in-madhapur-hyderabad-for-rs-30000/8a9f85c38f3cd6f9018f3cfc59ef12fb/detail"],
+["Queen's Court","Near Dargah, Shaikpet (Raidurg side)",5,"est.",25000,2000,1200,"Unfurnished","cb","26 Nov 2026","About 1.5–2 km from Raidurg metro (est.).",NB+"2-bhk-apartment-for-rent-in-shaikpet-hyderabad-for-rs-25000/ff8081816ecf6c1c016ed1d75bff0f05/detail"],
+["Himagiri Heights","Hafeezpet",4.6,"",28000,2000,1255,"Semi","cb","3 Dec 2026","Lift, play area.",NB+"2-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-28000/8aa9abc3a23b37a801a23b9c0f2b25cb/detail"],
+["Dwaraka Residency","Sai Nagar, Hafeezpet",4.6,"est.",28000,2500,1000,"Semi","cb","14 Nov 2026","Building over 10 years old.",NB+"2-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-28000/8aa9a925a1d81df301a1d859b1001b58/detail"],
+["Ashoka Heights","Near Nexus Mall, Kukatpally",5.4,"",30000,2000,1000,"Semi","cb","24 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-30000/8aa9abf9a20b9dbf01a20bfbf6072aa4/detail"],
+["Dharma Residency (HIG-21)","KPHB 6th Phase, opposite Nexus",5.4,"",33000,1500,1200,"Semi / full","cb","19 Nov 2026","The listing contradicts itself on size and furnishing. Ask.",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-33000/8aa9b384a1ecb76001a1ed1cc00830c8/detail"],
+["Charitha Residency","KPHB Phase 6",5.4,"est.",35000,0,1170,"Semi","cb","2 Dec 2026","Exactly at the cap. Available 31 Dec.",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-35000/8a9f88838e129458018e12e7c214434b/detail"],
+["Vaishno Gayathri Residency","Sardar Patel Nagar Rd, KPHB",5.6,"est.",28000,1700,1150,"Semi","cb","2 Dec 2026","Covered car AND covered bike parking.",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-28000/8aa9a3fea235ac9901a2364d0382516c/detail"],
+["Sai Ganesh Residency","Gokul Plots, KPHB",5.6,"est.",30000,2500,1050,"Unfurnished","cb","29 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-30000/8a9f93cb74e01fe20174e28088545126/detail"],
+["Prajay Apartments (Akhila Residency)","Venkata Ramana Colony, KPHB",5.6,"est.",26000,2000,1300,"Unfurnished","cb","12 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-26000/8aa9a083a1cdd3f901a1ce8dc1556d8a/detail"],
+["Sri Brundavan Apartments","Kukatpally",5.6,"est.",28000,0,1200,"Fully furnished","c","30 Oct 2026","Posted 5 weeks ago, so check it's still available.",NB+"2-bhk-apartment-for-rent-in--kukatpally--hyderabad-for-rs-28000/8a9f917a7525f930017526397f3e20a6/detail"],
+["BHEL Manasa Executive Towers","Madeenaguda",7.4,"",24989,2000,1250,"Semi","cb","3 Nov 2026","Covered car parking. Cheapest larger flat.",NB+"2-bhk-apartment-for-rent-in-madinaguda-hyderabad-for-rs-24989/8a9f914873cd3c380173cd9c83e62da5/detail"],
+["Dollfine Towers","Madinaguda / Hafeezpet",7.4,"",25500,2000,1150,"Semi","cb","5 Nov 2026","Play area, lift. Rent negotiable.",NB+"2-bhk-apartment-for-rent-in-madinaguda-hyderabad-for-rs-25500/8aa98dfb9ba6ee6c019ba7f7ec480ef1/detail"],
+["Landmark Residency","Madinaguda",7.4,"",26000,0,1050,"Semi","cb","3 Dec 2026","Maintenance included. Listed by a broker.",NB+"2-bhk-apartment-for-rent-in-madinaguda-hyderabad-for-rs-26000/8aa9a484a14f6e0e01a14ff0c9222a08/detail"],
+["Sri Kamal Residency","Kondapur",1.7,"est.",35000,0,1350,"Unfurnished","cb","12 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-35000/8a9f8a8798b671a40198b6a9e04318b1/detail"],
+["Sree Kamala Residency","Kondapur",1.8,"est.",30000,1500,1050,"Semi","cb","1 Dec 2026","",NB+"2-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-30000/8aa9b777a23161ad01a23196cbea194b/detail"],
+["Sarojini Residency","Kondapur",1.8,"est.",30000,1500,1150,"Semi","cb","4 Dec 2026","",NB+"2-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-30000/8a9f84869942c51d019942d6c3c7074c/detail"],
+["Sai Balaji nilayam","Hafeezpet",1.8,"est.",20000,8000,1350,"Semi","cb","12 Nov 2026","Lift, gym. Open to any tenant.",NB+"2-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-20000/8a9fac839a1b0a5a019a1b5b5e962017/detail"],
+["Manga Venkata Residency","Kondapur",2.0,"est.",30000,2000,935,"Semi","cb","30 Nov 2026","Lift. Open to any tenant.",NB+"2-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-30000/8a9f868770473e9801704e1ad2f365eb/detail"],
+["Balaji Apartment","Hanuman Nagar, Kothaguda",2.0,"est.",32000,0,1000,"Semi","cb","20 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-hanuman-nagar-hyderabad-for-rs-32000/8aa99d8ba1f703c501a1f7b4c3b660da/detail"],
+["Sai Balaji","Kondapur",2.0,"est.",27000,2000,1200,"Semi","cb","1 Dec 2026","",NB+"2-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-27000/8aa9ae91a22fa9f401a22fbf7b58064c/detail"],
+["Sri Krishna Residency","Kondapur",2.0,"est.",25000,1500,1250,"Unfurnished","cb","27 Nov 2026","Lift.",NB+"2-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-25000/ff8081816bcff8b2016bd03494ea2414/detail"],
+["Apartment (name not listed)","Gachibowli",2.1,"est.",30000,0,1200,"Semi","cb","5 Dec 2026","Open to any tenant.",NB+"2-bhk-apartment-for-rent-in-gachibowli-hyderabad-for-rs-30000/ff8081816c99e99e016c9a7103ef5e90/detail"],
+["Sai Balaji Shelters","Kondapur",2.2,"est.",25000,2000,912,"Semi","cb","6 Dec 2026","Lift.",NB+"2-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-25000/ff8081816cae9ac1016caef5c03f56a6/detail"],
+["SVR rock residency","Kukatpally / KPHB",2.3,"est.",35000,0,1150,"Fully furnished","c","11 Nov 2026","Lift. Open to any tenant.",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-35000/8a9fa68499a42a7c0199a493104e25d6/detail"],
+["Gayatri Heights","Kukatpally / KPHB",2.5,"est.",30000,2000,1600,"Semi","c","8 Nov 2026","Lift. Open to any tenant.",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-30000/8a9faf827bd976a0017bd981d09904d3/detail"],
+["Sv Classic Avenue","Kondapur",2.5,"est.",24000,1500,1100,"Unfurnished","cb","5 Dec 2026","Open to any tenant.",NB+"2-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-24000/8a9fbc827de244a5017de2748cd8149c/detail"],
+["Sindhu Apartment","Madhapur",2.6,"est.",32000,1500,1150,"Semi","c","18 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-madhapur-hyderabad-for-rs-32000/8aa9a6859d2268d7019d230068af0f25/detail"],
+["Sai Sadhan Shan","Gachibowli",2.6,"est.",26000,2000,1120,"Unfurnished","cb","27 Nov 2026","",NB+"2-bhk-apartment-for-rent-in--gachibowli-hyderabad-for-rs-26000/8aa994aa9c99306a019c994131470637/detail"],
+["Malliswari Residency","Kondapur",2.7,"est.",26000,0,1575,"Unfurnished","cb","30 Nov 2026","Open to any tenant.",NB+"2-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-26000/8aa9b49d9caced9e019cad087d090a21/detail"],
+["Apartment (name not listed)","Kondapur",2.7,"est.",32000,3000,1210,"Unfurnished","cb","30 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-32000/8a9f97827f7c4c17017f7c6359870908/detail"],
+["Sri Sai Balaji Residency","Kondapur",2.9,"est.",32000,2000,1000,"Semi","cb","11 Nov 2026","Lift. Open to any tenant.",NB+"2-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-32000/8a9f9183961e837a01961e8ce34c028a/detail"],
+["Ksr Nestle","Kondapur",3.0,"est.",35000,0,1000,"Fully furnished","c","30 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-35000/8a9fac8598e08b630198e0dba78921ba/detail"],
+["Sritha Horzone Apartment","Kondapur",3.0,"est.",30000,2000,1250,"Semi","cb","2 Nov 2026","gym.",NB+"2-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-30000/8aa9a184a19a517101a19b0a6b3f6c68/detail"],
+["Raghavendra Colony","Kondapur",3.1,"est.",32000,2000,1200,"Semi","cb","15 Nov 2026","Lift.",NB+"2-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-32000/8aa9af9aa1de206d01a1de36d5c90e15/detail"],
+["Spring Avenue, Alind Employees Colony","Serilingampally",3.2,"est.",25000,0,1000,"Semi","c","9 Nov 2026","Lift.",NB+"2-bhk-apartment-for-rent-in-serilingampally-hyderabad-for-rs-25000/8a9f92438ce7f4a4018ce815f1ca185b/detail"],
+["KVR Twins Paradise, A and B-Block","Gachibowli",3.2,"est.",30000,1500,1200,"Semi","cb","3 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-gachibowli-hyderabad-for-rs-30000/8aa98ee19ee797ee019ee82ece1f0db4/detail"],
+["Apartment (name not listed)","Madhapur",3.2,"est.",35000,0,1200,"Fully furnished","cb","9 Nov 2026","Lift.",NB+"2-bhk-apartment-for-rent-in-madhapur--hyderabad-for-rs-35000/ff8081816df1e205016df302341d3972/detail"],
+["Apartment (name not listed)","Madhapur",3.2,"est.",25000,0,1000,"Unfurnished","cb","4 Dec 2026","",NB+"2-bhk-apartment-for-rent-in-madhapur-hyderabad-for-rs-25000/8aa9b9609ff92eac019ff9ff752814cc/detail"],
+["Apartment (name not listed)","Madhapur",3.4,"est.",26000,0,1200,"Unfurnished","cb","28 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-madhapur-hyderabad-for-rs-26000/8aa9c2279e88f949019e8bd1c5190835/detail"],
+["Apartment (name not listed)","Kukatpally / KPHB",3.4,"est.",25000,0,1150,"Semi","cb","6 Nov 2026","Lift.",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-25000/8a9fb5827dd74be4017dd77191221535/detail"],
+["Apartment (name not listed)","Hafeezpet",3.5,"est.",26000,0,900,"Semi","cb","11 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-26000/8a9fb883962862360196286a39ee022f/detail"],
+["Ragam Tanam Apartments","Serilingampally",3.5,"est.",26000,2000,1250,"Semi","cb","6 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-serilingampalle--hyderabad-for-rs-26000/8aa9b084a1aeeb5d01a1af3946421dce/detail"],
+["SVS Residency","Kukatpally / KPHB",4.3,"est.",27000,null,1200,"Semi","cb","23 Nov 2026","Lift. Maintenance shown as ₹1, so ask the real amount.",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-27000/8a9faf827a806c51017a80f2dd0b4a8f/detail"],
+["Sarah Enclave","JPS Parkwood, Gachibowli",4.4,"est.",30000,0,1145,"Semi","c","26 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-jps-parkwood-apts-hyderabad-for-rs-30000/8aa9a702a218471a01a218be96f22e61/detail"],
+["Apartment (name not listed)","Madhapur",4.4,"est.",22000,1500,900,"Unfurnished","cb","5 Dec 2026","",NB+"2-bhk-apartment-for-rent-in-madhapur-hyderabad-for-rs-22000/8a9fab857daec41e017daee6809116c2/detail"],
+["Kinnera Enclave","Hafeezpet",4.7,"est.",28000,2000,1260,"Semi","cb","6 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-28000/8aa9a684a1b0a27801a1b10c45183142/detail"],
+["Gayathri Hills","Kukatpally / KPHB",4.7,"est.",20000,1000,1000,"Semi","cb","4 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-20000/8aa9a084a1a49e8001a1a4c686120d28/detail"],
+["Apartment (name not listed)","Kondapur",5.1,"est.",34000,0,1000,"Semi","c","3 Dec 2026","",NB+"2-bhk-apartment-for-rent-in--kondapur-hyderabad-for-rs-34000/8aa988a29ee9190b019ee9c2e090516b/detail"],
+["Apartment (name not listed)","Kukatpally / KPHB",5.1,"est.",27000,2000,1350,"Semi","c","22 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-27000/8aa99892a201512c01a201d437054a64/detail"],
+["Apartment (name not listed)","Kukatpally / KPHB",5.5,"est.",22000,1500,1000,"Unfurnished","cb","9 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-22000/8aa99c84a1c0155b01a1c04188f01514/detail"],
+["Revathi Nilayam","KPHB 9th Phase",5.5,"est.",23000,1500,1200,"Semi","cb","26 Nov 2026","Lift.",NB+"2-bhk-apartment-for-rent-in-9th-phase-road-kukatpally-hyderabad-for-rs-23000/8a9fa1827bbe6d18017bbeb472481b2b/detail"],
+["Mithra Arcade","Kukatpally / KPHB",5.5,"est.",25000,2000,1150,"Semi","cb","21 Nov 2026","Lift.",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-25000/8a9f8ffe701e53c501701e8634781a91/detail"],
+["Vamsi Sadan","Gachibowli",5.6,"est.",30000,2000,1200,"Semi","c","15 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-gachibowli-hyderabad-for-rs-30000/8aa9b04ca1defbbc01a1df6e79f0499b/detail"],
+["Pavani Residency","Kukatpally / KPHB",5.6,"est.",25000,2000,1200,"Semi","cb","26 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-25000/8aa9b584a215ea7d01a216ba45c17e97/detail"],
+["Satya Sai Nivas","Kukatpally / KPHB",5.6,"est.",26500,1800,1010,"Semi","cb","25 Nov 2026","Lift.",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-26500/8a9f9643906e8bfb01906eadc0fe09fe/detail"],
+["Srinivasa Plaza Phase 6","Kukatpally / KPHB",5.6,"est.",26500,1500,1000,"Semi","cb","3 Nov 2026","Lift. Open to any tenant.",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-26500/8a9f9c827b1a65c2017b1aa03ea11956/detail"],
+["VNR Residency","Kukatpally / KPHB",5.6,"est.",25000,1500,1050,"Semi","cb","19 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-25000/8aa9b163a1f2c20b01a1f2e93ed8174d/detail"],
+["Sri Ganesh Nivas","Gokul Plots, KPHB",5.6,"est.",25000,1500,1076,"Semi","cb","3 Dec 2026","",NB+"2-bhk-apartment-for-rent-in-gokul-plots-hyderabad-for-rs-25000/8a9f96848e897cb0018e89ca8ad92b6f/detail"],
+["Sudha Nilayam","Kukatpally / KPHB",5.7,"est.",26000,0,1000,"Semi","c","1 Dec 2026","Lift.",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-26000/8a9fac8378823bc101788253b10f0948/detail"],
+["Ikon Grand","Kukatpally / KPHB",5.7,"est.",25000,3000,1000,"Unfurnished","cb","3 Nov 2026","Lift.",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-25000/8a9f823075273772017527c20f4d3cae/detail"],
+["SLT Plaza","Kukatpally / KPHB",5.7,"est.",25000,2000,1100,"Semi","cb","15 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-25000/8aa9a0b8a1dd441f01a1de23fd6f149a/detail"],
+["Sai Vrindavan","Kukatpally / KPHB",5.7,"est.",28000,0,950,"Semi","cb","29 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-28000/8aa9c7949e3a19fe019e3adaef4f60c0/detail"],
+["Sri Vijaya Towers","Kukatpally / KPHB",5.7,"est.",25000,1000,1050,"Semi","cb","11 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-25000/8aa98b7aa05be35301a05c749a146918/detail"],
+["Sri Krishna Nivas","Kukatpally / KPHB",5.7,"est.",30000,0,1150,"Semi","cb","14 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-30000/8a9f81886fe0893f016fe6f54d4050bf/detail"],
+["Bhanu Township","Hafeezpet",5.9,"est.",28000,2100,1110,"Semi","cb","15 Nov 2026","Lift, gym, pool. Large gated township.",NB+"2-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-28000/8a9fab82769f290101769f33258c029d/detail","soc"],
+["Bhanu Township","Hafeezpet",5.9,"est.",27000,2500,1100,"Semi","cb","16 Nov 2026","Large gated township.",NB+"2-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-27000/8a9fa1b177bdd7010177bdeff46c0bef/detail","soc"],
+["Amulya Residency","Hafeezpet",5.9,"est.",26000,2000,1250,"Unfurnished","cb","18 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-26000/8aa9b09aa1ecb78401a1ed83cade7bae/detail"],
+["Bhanu Township Daffodil","Hafeezpet",5.9,"est.",25000,2050,1000,"Semi","c","15 Nov 2026","Lift, gym. Large gated township.",NB+"2-bhk-apartment-for-rent-in-bhanu-township-hyderabad-for-rs-25000/8a9fb9827be8211f017bed3b968e3aad/detail","soc"],
+["Emerald Castle","Gachibowli",5.9,"est.",24000,2000,1000,"Semi","cb","29 Nov 2026","Lift.",NB+"2-bhk-apartment-for-rent-in-gachibowli-hyderabad-for-rs-24000/8a9f8cef713a160701713a60243438f7/detail"],
+["Siri Enclave","Kukatpally / KPHB",5.9,"est.",26000,1200,1050,"Semi","c","1 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-26000/8aa9b082a098d2f901a09916238d1f53/detail"],
+["Anupama Towers","KPHB",5.9,"est.",30000,1500,1200,"Semi","cb","27 Nov 2026","Lift.",NB+"2-bhk-apartment-for-rent-in-kphb--hyderabad-for-rs-30000/8a9f91e872c674360172cbcd63bf4bf9/detail"]
+]},
+{id:"metro",label:"Near metro",intro:"Flats within about 2 km of a metro station that fit the budget. No gated flat within ₹35k is right next to Raidurg or HITEC City station; gated flats there start around ₹37k–46k. The closest in-budget options are in Madhapur, about 1–1.5 km from HITEC City station. The KPHB/JNTU flats are close to the Red Line but about 6–9 km from the office, so driving is usually faster than the metro (which needs a change at Ameerpet).",rows:[
+["Sai Surya Residency","Madhapur, near HITEC City",3.7,"est.",25000,1750,1095,"Unfurnished","cb","3 Nov 2026","Listing says very near HITEC City. Posted a month ago, so check it's still available.",NB+"2-bhk-apartment-for-rent-in-madhapur-hyderabad-for-rs-25000/8a9fa48394babe5c0194bb18e6d32415/detail","","HITEC City metro · close (per listing)"],
+["SR Royal Orchid","Ayyappa Society, Madhapur",3.7,"est.",30000,3000,1100,"Semi","cb","29 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-madhapur-hyderabad-for-rs-30000/8a9f85c38f3cd6f9018f3cfc59ef12fb/detail","","HITEC City metro · ~1.2 km est."],
+["Mani Bhushan","Sri Sai Nagar, Madhapur",3.7,"est.",35000,0,1200,"Semi","cb","4 Nov 2026","Exactly at the cap. Lift.",NB+"2-bhk-apartment-for-rent-in-arunodaya-colony-park-hyderabad-for-rs-35000/8a9f8cc38e253f31018e25ccccc60543/detail","","HITEC City metro · ~1 km est."],
+["Jyoti Nilayam Apartment","Sai Nagar Rd 48, Madhapur",3.7,"est.",27000,1500,1100,"Semi","cb","25 Nov 2026","",NB+"2-bhk-apartment-for-rent-in-madhapur-hyderabad-for-rs-27000/8a9fbb827eb93f70017eb9c21d434795/detail","","Madhapur metro · ~1.2 km est."],
+["Ramya Enclave","Madhapur",3.7,"est.",30000,2500,1250,"Fully furnished","c","21 Nov 2026","Rent negotiable. Family preferred.",NB+"2-bhk-apartment-for-rent-in-madhapur-hyderabad-for-rs-30000/8a9f88038dd6518a018dd754ebdd76cf/detail","","HITEC City metro · ~1–1.5 km est."],
+["Queen's Court","Near Dargah, Shaikpet (Raidurg side)",5,"est.",25000,2000,1200,"Unfurnished","cb","26 Nov 2026","Closest in-budget option to Raidurg station.",NB+"2-bhk-apartment-for-rent-in-shaikpet-hyderabad-for-rs-25000/ff8081816ecf6c1c016ed1d75bff0f05/detail","","Raidurg metro · ~1.5–2 km est."],
+["Vaishno Gayathri Residency","Sardar Patel Nagar Rd, KPHB",5.6,"est.",28000,1700,1150,"Semi","cb","2 Dec 2026","Covered car and bike parking. Listing says near JNTU metro.",NB+"2-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-28000/8aa9a3fea235ac9901a2364d0382516c/detail","","JNTU metro · ~0.8–1 km (per listing)"],
+["Sri Sai Niketan","Bhagya Nagar Colony, Kukatpally",8.6,"",26500,1400,1000,"Semi","c","updated 29 Oct 2026","Marked gated. 1 covered + 1 open slot. No brokerage. Outside the 7.5 km radius.","https://housing.com/rent/21304488-1000-sqft-2-bhk-apartment-on-rent-in-kukatpally-hyderabad","","KPHB metro · 1 km (Housing.com)"],
+["Modi Splendour (3BHK)","Kukatpally, near KPHB",8,"est.",27000,3700,1933,"Semi","c","updated 2 Dec 2026","3BHK, 1,933 sqft, 2 covered slots. Gated society. No brokerage. Outside the 7.5 km radius.","https://housing.com/rent/17471807-1933-sqft-3-bhk-apartment-on-rent-in-kukatpally-hyderabad-v2","soc","KPHB metro · 0.8 km (Housing.com)"]
+]},
+{id:"twohalf",label:"2.5BHK",intro:"There is no true 2.5BHK at ₹35k or less within 7 km. True 2.5BHKs near the office (SMR Vinay Iconia, Auro Kohinoor, Vertex Panache, Bollineni Bion) cost ₹45k–70k. Below: the one real 2.5BHK in budget (just outside the radius) and large 2BHKs inside the radius that come close.",rows:[
+["Janapriya Nile Valley (2.5BHK)","Madinaguda / Chanda Nagar",9.7,"",27000,null,1210,"Semi","c","page updated 27 Nov 2026","The only true 2.5BHK in budget. Big gated township. Maintenance in this society is about ₹3k, so expect around ₹30k total. 1 covered car slot.","https://www.squareyards.com/rental-2-5-bhk-1210-sq-ft-apartment-in-janapriya-nile-valley/10538154","soc"],
+["Rajvendra Residential (large 2BHK)","Raghavendra Colony, Kondapur",3,"est.",30000,2000,1600,"Semi","cb","29 Nov 2026","1,600 sqft, which is 2.5BHK size.",NB+"2-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-30000/8a9f8b04937143560193715db301071f/detail"],
+["KVR Residency (2BHK + servant room)","Raghavendra Colony, Kondapur",3,"est.",30000,1000,1400,"Semi","c","4 Dec 2026","The extra room works as a study.",NB+"2-bhk-apartment-for-rent-in-1-110-a-84-kondapur-new-hafeezpet-raghavendra-colony-gachibowli-hyderabad-telangana-500084-india-hyderabad-for-rs-30000/8aa9a5fca0afc95701a0b213709f0005/detail"],
+["7 Colours Mansion (1,300 sqft)","JV Colony, Gachibowli",2.3,"",30000,0,1300,"Semi","cb","4 Dec 2026","",NB+"2-bhk-apartment-for-rent-in-jv-colony-hyderabad-for-rs-30000/8a9fb8827e86fdb9017e87a47da94f3c/detail"]
+]},
+{id:"three",label:"3BHK",intro:"3BHKs within about 7.5 km with a total ≤ ₹35k, in Hafeezpet, KPHB and Kukatpally.",rows:[
+["Lakshmi Visweswara Palace","Bhagat Singh Nagar Ph 2, Kukatpally",7.1,"",32000,630,1650,"Semi","c","updated 5 Dec 2026","Marked gated. 1 covered + 1 open slot. No brokerage. Posted yesterday.","https://housing.com/rent/21607909-1650-sqft-3-bhk-apartment-on-rent-in-kukatpally-hyderabad"],
+["Dollfine Estates","Allwyn X Road, Hafeezpet",7.2,"",30000,0,1680,"Semi","c","1 Dec 2026","Biggest flat in the list. Gym, play area. Rent negotiable.",NB+"3-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-30000/8a9fb18499fb48850199fb82aa56140d/detail"],
+["Dollfine Castle (APGOs society)","Manjeera Pipeline Rd, Hafeezpet",4.6,"est.",33000,2000,1580,"Semi","cb","19 Nov 2026","Exactly at the cap. Available 10 Dec. Vegetarians preferred.",NB+"3-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-33000/8a9fe6828783166401878343302c1a10/detail"],
+["Jewel Gardens, Block B","Ambedkar Nagar (NH65), Hafeezpet",6,"est.",32000,3000,1600,"Fully furnished","cb","24 Nov 2026","Exactly at the cap. Check the exact distance, which may be a bit over 6 km.",NB+"3-bhk-apartment-for-rent-in-ambedkar-nagar-hyderabad-for-rs-32000/8aa9b784a20c799701a20d16aafc68f4/detail"],
+["Sai Nilayam","KPHB Phase 9 (near Prajay Megapolis)",7.3,"",34000,0,1500,"Unfurnished","cb","29 Nov 2026","Maintenance included.",NB+"3-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-34000/8a9f931a750cdad3017512a1d82656f5/detail"],
+["Balaji Residency Kondapur","Kondapur",2.0,"est.",32000,0,1350,"Semi","cb","28 Nov 2026","Open to any tenant.",NB+"3-bhk-apartment-for-rent-in-kondapur-hyderabad-for-rs-32000/8a9f8ad1722b350d01722c53afda5858/detail"],
+["KVR Twins Paradise, Kondapur","Hafeezpet",3.4,"est.",32000,1000,1400,"Semi","c","24 Nov 2026","Lift.",NB+"3-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-32000/8aa9a362a08b17f601a08b3e21ce1b7f/detail"],
+["Ayyappa Society","Madhapur",3.4,"est.",32000,0,1300,"Semi","cb","12 Nov 2026","",NB+"3-bhk-apartment-for-rent-in-madhapur-hyderabad-for-rs-32000/8a9f91f9735cbb0b017360a415523f61/detail"],
+["Apartment (name not listed)","Hafeezpet",3.5,"est.",35000,0,1800,"Semi","cb","12 Nov 2026","",NB+"3-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-35000/8aa9aceca1cdd45601a1ce11f0d31891/detail"],
+["New Cyber Valley","Hafeezpet",3.6,"est.",32000,null,1700,"Semi","cb","27 Nov 2026","Lift. Maintenance shown as ₹1, so ask the real amount.",NB+"3-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-32000/ff8081816c7a5200016c7b8948e00479/detail"],
+["SB Apartments","Kukatpally / KPHB",4.0,"est.",35000,0,1800,"Semi","cb","20 Nov 2026","",NB+"3-bhk-apartment-for-rent-in-kukatpallly-hyderabad-for-rs-35000/8aa9adb6a1f7f10501a1f86306d24586/detail"],
+["Shilpa Avenue Apartments","Hafeezpet",4.4,"est.",32000,1500,1400,"Fully furnished","cb","1 Dec 2026","",NB+"3-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-32000/8a9fb8859518c387019518dcef7b0732/detail"],
+["Ganesh","Kukatpally / KPHB",4.5,"est.",35000,0,1500,"Semi","cb","4 Dec 2026","",NB+"3-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-35000/8aa9b602a23f7e2201a23fa4802d0bd6/detail"],
+["Lakshmi Pearls","Hafeezpet",4.8,"est.",32000,2000,1400,"Semi","c","27 Nov 2026","Owner prefers a company lease.",NB+"3-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-32000/8a9f8fc3935c8e0a01935cf4c60f3931/detail"],
+["Devi Homes Diamond","Hafeezpet",5.3,"est.",27000,3000,1375,"Semi","cb","27 Nov 2026","Open to any tenant.",NB+"3-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-27000/8a9f85438d070a4a018d07ca7edf1e02/detail"],
+["Apartment (name not listed)","Hafeezpet",5.3,"est.",30000,2000,1500,"Semi","cb","28 Nov 2026","",NB+"3-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-30000/8aa9ac63a21d6ca201a21d82435108b6/detail"],
+["Vinayaka Residency","Serilingampally",5.5,"est.",30000,2000,1250,"Semi","cb","11 Nov 2026","",NB+"3-bhk-apartment-for-rent-in-serilingampalle-hyderabad-for-rs-30000/8a9f9385977727990197774402050986/detail"],
+["Sukruthi Elite","Hafeezpet",5.6,"est.",30000,1600,1350,"Semi","cb","29 Nov 2026","Lift.",NB+"3-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-30000/8a9fa6827cdf763d017cdfcc43ca2fd6/detail"],
+["Sai Arcade","Kukatpally / KPHB",5.6,"est.",35000,0,1200,"Unfurnished","cb","3 Dec 2026","Open to any tenant.",NB+"3-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-35000/8a9fad8396564d54019656894c250c3c/detail"],
+["GDR Residency","Kukatpally / KPHB",5.6,"est.",35000,0,1500,"Semi","cb","26 Nov 2026","",NB+"3-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-35000/8aa9ae94a215eab401a216701c444888/detail"],
+["Bolla Enclave","Kukatpally / KPHB",5.7,"est.",27000,0,1500,"Semi","cb","2 Nov 2026","",NB+"3-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-27000/8aa9b284a19a518b01a19b3bcc32102d/detail"],
+["Sri Sai Kuteer","Mathrusree Nagar, Hafeezpet",10.4,"",35000,0,1890,"Semi","cb","5 Dec 2026","Lift, pool. Open to any tenant.",NB+"3-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-35000/8a9f82ec70c038ae0170c2a171df39d5/detail"],
+["Sree Lakshmi Srinivasa Nilayam","Kukatpally / KPHB",5.9,"est.",35000,0,1800,"Semi","cb","23 Nov 2026","",NB+"3-bhk-apartment-for-rent-in--kukatpally-hyderabad-for-rs-35000/8aa99866a207533301a207d34c2d5510/detail"],
+["Raju Luthra Towers","Kukatpally / KPHB",5.9,"est.",33000,0,1500,"Semi","cb","14 Nov 2026","",NB+"3-bhk-apartment-for-rent-in-kukatpally-hyderabad-for-rs-33000/8aa9b0faa1d81e0601a1d82d325a0401/detail"]
+]},
+{id:"verify",label:"Verify maintenance",intro:"Rent ≤ ₹35k, but the listing doesn't state maintenance. Ask the exact amount first. Most are Squareyards cards with no individual listing page, so the link goes to the search page.",rows:[
+["Bhanu Township (Prajay City)","Janapriya Nagar, Hafeezpet",4.6,"est.",28000,null,1100,"Unfurnished","c","updated 30 Nov 2026","Large gated township. Owner listing, no brokerage. 1 covered slot. Another unit here has ₹2,500 maintenance, which would make this ₹30,500.","https://housing.com/rent/21573698-1100-sqft-2-bhk-apartment-on-rent-in-hafeezpet-hyderabad","soc"],
+["Indis Viva City","Rajarajeshwari Nagar, Kondapur–Hafeezpet",4,"est.",32600,null,1200,"Semi","c","updated 4 Dec 2026","Large gated community. Fits only if maintenance is ₹2,400 or less, so ask first. 1 covered slot. Broker charges one month's rent as a one-time fee. Two units listed.","https://housing.com/rent/21604254-1200-sqft-2-bhk-apartment-on-rent-in-kondapur-hyderabad","soc"],
+["NSK's Nikhil Krishna Royale","Sai Nagar, Hafeezpet",4.6,"est.",23000,null,1200,"Semi","c","updated 13 Oct 2026","Marked gated on Housing.com. 1 covered slot. Broker charges one month's rent. Also listed on Squareyards.","https://housing.com/rent/21304853-1200-sqft-2-bhk-apartment-on-rent-in-hafeezpet-hyderabad"],
+["Annapurna Enclave","IDPL Employees Colony, Hafeezpet",4.6,"est.",25000,null,850,"Semi","c","updated 16 Oct 2026","Small, 850 sqft. Marked gated. 1 covered slot. Broker charges one month's rent.","https://housing.com/rent/21077483-850-sqft-2-bhk-apartment-on-rent-in-hafeezpet-hyderabad"],
+["3BHK apartment (name not listed)","Madeenaguda",7.4,"",35000,null,1865,"Semi","c","updated 27 Nov 2026","3BHK, 1,865 sqft, 2 covered slots, no brokerage. Fits only if maintenance is included in the rent.","https://housing.com/rent/21558631-1865-sqft-3-bhk-apartment-on-rent-in-madeenaguda-hyderabad"],
+["SSV Residency","Masjid Banda / Kondapur",4.7,"",30000,null,1215,"Semi","c","page updated 26 Aug 2026","₹30k and ₹30.5k units. 1 covered + 1 open slot. The page is older, so confirm it's still available.","https://www.squareyards.com/rent/2-bhk-for-rent-in-masjid-banda-hyderabad"],
+["BM Residency","Kondapur / Masjid Banda",4.7,"",28000,null,1050,"Furnished","c","page updated 26 Aug 2026","2 covered + 1 open. A ₹30k, 1,250 sqft semi-furnished unit too.","https://www.squareyards.com/rent/2-bhk-for-rent-in-masjid-banda-hyderabad"],
+["Apartment (name not listed)","Masjid Banda",4.7,"",23000,null,1000,"Unfurnished","c","page updated 26 Aug 2026","1 covered car slot.","https://www.squareyards.com/rent/2-bhk-for-rent-in-masjid-banda-hyderabad"],
+["Aditya Neeladri Enclave","Sri Ramnagar, Kondapur",3,"est.",30000,null,1100,"Unfurnished","c","3 Dec 2026","The listing says maintenance is \"to be discussed\".",NB+"2-bhk-apartment-for-rent-in-gachibowli-hyderabad-for-rs-30000/8aa9b784a23aa55001a23ae69fec1d28/detail"],
+["Raghavendra Nilayam","Kondapur",3,"est.",28000,null,1180,"Semi","c","page updated 3 Dec 2026","₹28k (1,180 sqft) and ₹30k (1,052 sqft). 1 covered + 1 open.","https://www.squareyards.com/rent/2-bhk-flat-in-fortune-heights-kothaguda-hyderabad"],
+["Laxmi Nilayam","Kothaguda",2.0,"est.",30000,null,1200,"Semi","c","page updated 3 Dec 2026","1 covered car slot.","https://www.squareyards.com/rent/2-bhk-flat-in-fortune-heights-kothaguda-hyderabad"],
+["Swasthik Heights","Madinaguda",7.4,"",30000,null,1250,"Semi","c","page updated 27 Nov 2026","2 covered car slots.","https://www.squareyards.com/rent/2-bhk-for-rent-in-madinaguda-hyderabad"],
+["Satyanarayana Enclave","Madinaguda",7.4,"",32000,null,1200,"Furnished","c","page updated 27 Nov 2026","Needs maintenance ≤ ₹3k to fit. 2 covered + 2 open.","https://www.squareyards.com/rent/2-bhk-for-rent-in-madinaguda-hyderabad"]
+]},
+{id:"edge",label:"Beyond 7.5 km",intro:"Fits the budget and parking rules but is 9–10 km by road, so outside your radius. Kept because Janapriya Nile Valley is the best-value large gated township found.",rows:[
+["Janapriya Nile Valley","Chanda Nagar / Madinaguda",9.7,"",25000,3000,1000,"Semi","cb","3 Dec 2026","Available 17 Dec.",NB+"2-bhk-apartment-for-rent-in-chandanagar-hyderabad-for-rs-25000/8a9f8ec393a5f0a70193a60afaba09d8/detail","soc"],
+["Janapriya Nile Valley","Madinaguda",9.7,"",26000,3000,960,"Semi","cb","2 Dec 2026","",NB+"2-bhk-apartment-for-rent-in-madinaguda-hyderabad-for-rs-26000/8aa9adb7a234d07e01a23598a16060a1/detail","soc"],
+["Janapriya Nile Valley","Madinaguda",9.7,"",30000,3000,1125,"Fully furnished","c","4 Dec 2026","",NB+"2-bhk-apartment-for-rent-in-madinaguda-hyderabad-for-rs-30000/8aa9b351a240d4bf01a240e470cb04a1/detail","soc"],
+["Janapriya Nile Valley (3BHK)","PJR Enclave, Madinaguda",9.7,"",28000,2500,1500,"Semi","cb","11 Nov 2026","3BHK.",NB+"3-bhk-apartment-for-rent-in-janapriya-nile-valley-hyderabad-for-rs-28000/8a9fb4827cf40f8a017cf488ebfe50c6/detail","soc"],
+["Janapriya Nile Valley (3BHK)","Madinaguda",9.7,"",35000,0,1495,"Fully furnished","cb","30 Nov 2026","3BHK, maintenance included. Available 14 Dec.",NB+"3-bhk-apartment-for-rent-in-madinaguda-hyderabad-for-rs-35000/8aa99e04a22ae4e201a22b272a982ce2/detail","soc"],
+["Jaya Residency","Mathrusree Nagar, Hafeezpet",9.6,"",30000,2000,1250,"Semi","c","28 Nov 2026","Intercom, lift, play area.",NB+"2-bhk-apartment-for-rent-in-mathrusree-nagar-hafeezpet-miyapur-hyderabad-telangana-500049-hyderabad-for-rs-30000/8aa9a584a12b61bd01a12bde5fb534fb/detail"],
+["Padmasri Vyas Residency","Matrusri Nagar (near Miyapur metro)",9.6,"",28000,0,1270,"Fully furnished","cb","25 Nov 2026","Near the metro.",NB+"2-bhk-apartment-for-rent-in-miyapur-metro-station-hyderabad-for-rs-28000/8aa9b2aea2127b9801a212d9da583722/detail"],
+["9 Star Residency","Secretariat Colony, Manikonda",10.2,"",28000,0,1450,"Semi","cb","4 Dec 2026","Large flat. Owner prefers working professionals.",NB+"2-bhk-apartment-for-rent-in-manikonda-hyderabad-for-rs-28000/8a9f92f7749c718e01749c834e420754/detail"]
+]},
+{id:"soc",label:"Societies to watch",intro:"Named gated communities, with no confirmed listing within budget today. Watch for new listings in the first group. The second group is over budget.",soc:true,rows:[
+["Bhanu Township (Prajay City)","Hafeezpet · ~4.6 km","2BHK ₹28k–30k + ₹2.5k; 3BHK ₹35k + ₹2.5k","Most likely to fit. Gated township with owner listings. Live 2BHKs are in the 2BHK and Verify tabs. The 3BHK is ₹2.5k over.","https://www.squareyards.com/hyderabad-residential-property/bhanu-township/13725/project","in"],
+["Indis Viva City","Kondapur–Hafeezpet · ~4 km","2BHK ~₹32.6k + maintenance","Large gated community, right at the edge of budget. In the Verify tab.","https://housing.com/rent/21604254-1200-sqft-2-bhk-apartment-on-rent-in-kondapur-hyderabad","near"],
+["Jaswitha Cyber Ridge","Forest Dept Colony, Kondapur","2BHK ₹34k + ₹1.8k = ₹35.8k","₹800 over. Owner listing, no brokerage. Worth negotiating.","https://housing.com/rent/21474097-1194-sqft-2-bhk-apartment-on-rent-in-kondapur-hyderabad","near"],
+["NSK Bliss Meadows / Nikhil Krishna Royale","Madinaguda–Hafeezpet · ~5–7 km","2BHK ₹23k–30k","Gated, pool and gym (Bliss Meadows).","https://www.squareyards.com/rent/2-bhk-for-rent-in-hafeezpet-hyderabad","in"],
+["Janapriya Nile Valley","Madinaguda · 9.7 km","2BHK ₹23k–30k + ₹3k; 2.5BHK ~₹27k; 3BHK ₹28k–35k","Best value overall, but outside the radius.","https://www.nobroker.in/flats-for-rent-in-janapriya-nile-valley-madinaguda-hyderabad-prjtl","in"],
+["My Home Navadweepa","Next to HITEC City metro · ~2 km","2BHK ~₹37k + maintenance","Gated, right beside HITEC City station. Over budget, but the closest gated option to any metro.","https://housing.com/rent/flats-for-rent-in-hitech-city-hyderabad-P6vmm9s5w9hl22f07","near"],
+["Prajay Megapolis","KPHB Phase 9 · 7.3 km","2BHK ₹36k–39k + ₹3.5k","Just over. Worth negotiating.","https://www.nobroker.in/flats-for-rent-in-prajay-megapolis-kukatpally-hyderabad-prjtl","near"],
+["Manjeera Majestic Homes","Kukatpally","2BHK ~₹36k","Just over. Maintenance not stated.","https://www.squareyards.com/rent/2-bhk-for-rent-in-kphb-hyderabad","near"],
+["My Home Jewel","Madinaguda","2BHK ₹35k–40k + ~₹3.8k","Over once maintenance is added.","https://www.squareyards.com/hyderabad-residential-property/my-home-jewel/11502/project","over"],
+["Aditya Imperial Heights","Hafeezpet","2BHK ~₹35k + maintenance","Fully gated high-rise. Over budget.","https://www.squareyards.com/hyderabad-residential-property/aditya-imperial-heights/12135/project","over"],
+["HPR Lake Front","Hafeezpet","2BHK ₹35k–45k","Over budget.","https://housing.com/rent/18706119-1375-sqft-2-bhk-apartment-on-rent-in-hafeezpet-hyderabad","over"],
+["Indu Fortune Fields (Annexe, Gardenia)","KPHB","2BHK ₹40k–51k","Over budget.","https://www.squareyards.com/rent/property-for-rent-in-indu-fortune-fields-annexe-hyderabad","over"],
+["SMR Vinay Classic, Cyber Ridge, Pranavas Lotus Park, Trishala Luxor","Kondapur / Whitefields","2BHK ₹40k–50k all-in","Large Kondapur societies. Over budget.","https://www.nobroker.in/","over"],
+["My Home Avatar, Jains Carlton Creek","Khajaguda","2BHK ₹43k–55k","Over budget.","https://housing.com/rent/16258293-1314-sqft-2-bhk-apartment-on-rent-in-khaja-guda-hyderabad","over"],
+["Gachibowli societies (Vertex Panache, Aparna Serene Park, My Home Vihanga, Ramky Towers, Hill Ridge Springs)","Gachibowli","2BHK ₹40k–55k","Over budget.","https://www.squareyards.com/rent/property-for-rent-in-vertex-panache-hyderabad","over"]
+]}
+];
+
+const inr=n=>"₹"+n.toLocaleString("en-IN");
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const tabsEl=document.getElementById("tabs"),panel=document.getElementById("panel");
+let cur="top", sortKey=null, sortDir=1;
+
+function listingRows(t){
+  const rows=rowsOf(t);
+  const cols=[["name","Society"],["km","Km"],["rent","Rent"],["maint","Maint."],["total","Total"],["sqft","Sqft"],["furn","Furnishing"],["park","Parking"],["posted","Posted"],["notes","Notes"]];
+  return `<table><thead><tr>${cols.map(([k,l])=>`<th data-k="${k}">${l}${sortKey===k?(sortDir>0?" ▲":" ▼"):""}</th>`).join("")}<th>Listing</th></tr></thead><tbody>${rows.map(r=>`<tr>
+<td><div class="name">${esc(r.name)} ${r.soc?'<span class="pill ok">Society</span>':""}</div><div class="loc">${esc(r.loc)}</div></td>
+<td class="num">${r.km}${r.kmNote?' <span class="loc">'+r.kmNote+"</span>":""}</td>
+<td class="num">${inr(r.rent)}</td>
+<td class="num">${r.maint===null?'<span class="pill chk">Ask</span>':r.maint===0?"Incl.":inr(r.maint)}</td>
+<td class="num total">${r.maint===null?inr(r.rent)+"+":inr(r.total)}</td>
+<td class="num">${r.sqft.toLocaleString("en-IN")}</td>
+<td>${esc(r.furn)}</td>
+<td>${r.park==="cb"?'<span class="pill ok">Car + bike</span>':'<span class="pill chk">Confirm bike</span>'}</td>
+<td style="white-space:nowrap">${esc(r.posted)}</td>
+<td class="notes">${r.x?`<b>#${r.x.rank} · ${esc(r.x.drive)} (Google Maps)</b><br>${esc(r.x.addr)}<br>`:""}${r.metro?`<b>${esc(r.metro)}</b><br>`:""}${esc(r.notes)}</td>
+<td><a href="${r.url}" target="_blank" rel="noopener">Open</a><br><a href="${r.dir}" target="_blank" rel="noopener">Directions</a></td></tr>`).join("")}</tbody></table>`;
+}
+function rowsOf(t){
+  let rows=t.rows.map(r=>({name:r[0],loc:r[1],km:r[2],kmNote:r[3],rent:r[4],maint:r[5],sqft:r[6],furn:r[7],park:r[8],posted:r[9],notes:r[10],url:r[11],soc:r[12]==="soc",metro:r[13]||"",x:r[14]||null,total:r[4]+(r[5]==null?0:r[5])}));
+  rows.forEach(r=>{r.d=distOf(r);r.dir=dirOf(r)});
+  if(sortKey==="km") rows.sort((a,b)=>(a.d==null)-(b.d==null)||a.d-b.d);
+  else if(sortKey) rows.sort((a,b)=>(a[sortKey]>b[sortKey]?1:a[sortKey]<b[sortKey]?-1:0)*sortDir);
+  return rows;
+}
+const PIN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+const TRAIN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 21l-2-3M15 21l2-3"/><circle cx="9" cy="14.5" r=".6" fill="currentColor"/><circle cx="15" cy="14.5" r=".6" fill="currentColor"/></svg>';
+const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const OUT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
+const site=u=>u.includes("nobroker")?"NoBroker":u.includes("housing.com")?"Housing.com":u.includes("squareyards")?"Squareyards":"listing";
+function listingCards(t){
+  return `<div class="cards">${rowsOf(t).map(r=>{
+    const ask=r.maint===null;
+    const split=ask?`Rent ${inr(r.rent)} · maintenance not stated, ask the owner`:r.maint===0?`Rent ${inr(r.rent)} · maintenance included`:`Rent ${inr(r.rent)} + maintenance ${inr(r.maint)}`;
+    return `<article class="card${r.soc?" is-soc":""}"><div class="card-body">
+  <div class="card-head">${r.x&&ORIGIN.office?`<span class="rank">#${r.x.rank}</span><span class="dist verified">${CHECK}${esc(r.x.drive)}</span>`:r.x?`<span class="rank">#${r.x.rank}</span><span class="dist">${PIN}${distLabel(r)}</span>`:`<span class="dist">${PIN}${distLabel(r)}</span>`}<div class="tags">${r.soc?'<span class="pill ok">Society</span>':""}${ask?'<span class="pill chk">Ask maintenance</span>':""}</div></div>
+  <div><h3 class="name">${esc(r.name)}</h3><div class="loc">${esc(r.loc)}</div>${r.x?`<div class="addr">${PIN}${esc(r.x.addr)}</div>`:""}${r.metro?`<div class="metro">${TRAIN}${esc(r.metro)}</div>`:""}</div>
+  <div class="money${ask?" ask":""}"><b>${inr(ask?r.rent:r.total)}${ask?"+":""}</b><span class="per">${ask?"/month + maintenance":"/month all-in"}</span><span class="split">${split}</span></div>
+  <div class="facts">
+    <div><span>Size</span><b>${r.sqft.toLocaleString("en-IN")} sqft</b></div>
+    <div><span>Furnishing</span><b>${esc(r.furn)}</b></div>
+    <div><span>Parking</span><b class="${r.park==="cb"?"good":"warn"}">${r.park==="cb"?"Car + bike":"Car only"}</b></div>
+  </div>
+  ${r.notes?`<p class="notes">${esc(r.notes)}</p>`:""}
+</div>
+<div class="card-foot two"><small>${esc(r.posted)} · on ${site(r.url)}</small><div class="acts"><a class="btn ghost" href="${r.dir}" target="_blank" rel="noopener">Directions</a><a class="btn" href="${r.url}" target="_blank" rel="noopener">Listing ${OUT}</a></div></div>
+</article>`}).join("")}</div>`;
+}
+function socCards(t){
+  const tag={in:'<span class="pill ok">In budget</span>',near:'<span class="pill chk">Just over</span>',over:'<span class="pill no">Over budget</span>'};
+  return `<div class="cards">${t.rows.map(r=>`<article class="card${r[5]==="in"?" is-soc":""}"><div class="card-body">
+  <div class="card-head"><span class="dist">${PIN}${esc(r[1].split("·")[1]||"").trim()||"Distance not measured"}</span><div class="tags">${tag[r[5]]}</div></div>
+  <div><h3 class="name">${esc(r[0])}</h3><div class="loc">${esc(r[1].split("·")[0])}</div></div>
+  <div class="money"><span class="split" style="font-size:14px;color:var(--fg);font-weight:600">${esc(r[2])}</span></div>
+  <p class="notes">${esc(r[3])}</p>
+</div>
+<div class="card-foot"><small>on ${site(r[4])}</small><a class="btn" href="${r[4]}" target="_blank" rel="noopener">View ${OUT}</a></div>
+</article>`).join("")}</div>`;
+}
+function socRows(t){
+  const tag={in:'<span class="pill ok">In budget</span>',near:'<span class="pill chk">Just over</span>',over:'<span class="pill no">Over</span>'};
+  return `<table style="min-width:900px"><thead><tr><th>Society</th><th>Area · distance</th><th>Typical rent</th><th>Status</th><th>Note</th><th>Link</th></tr></thead><tbody>${t.rows.map(r=>`<tr><td class="name">${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${tag[r[5]]}</td><td class="notes">${esc(r[3])}</td><td><a href="${r[4]}" target="_blank" rel="noopener">Open</a></td></tr>`).join("")}</tbody></table>`;
+}
+
+const PINS={"31470637":[17.46083,78.35298],"45183142":[17.48504,78.3718],"59870908":[17.4708,78.3659],"88545126":[17.48143,78.38024],"91221535":[17.46474,78.39003],"4d4050bf":[17.48369,78.39482],"0f4d3cae":[17.48858,78.38766],"c3c7074c":[17.46431,78.36612],"71df39d5":[17.49308,78.36858],"7edf1e02":[17.48749,78.35884],"59ef12fb":[17.45521,78.39109],"d2f365eb":[17.46533,78.36668],"ebdd76cf":[17.45679,78.38649],"afda5858":[17.46556,78.3671],"b301071f":[17.47418,78.3636],"c214434b":[17.4874,78.38546],"ccc60543":[17.44516,78.38742],"e04318b1":[17.46341,78.36454],"243438f7":[17.47243,78.3325],"faba09d8":[17.51113,78.33554],"c60f3931":[17.48417,78.36029],"34781a91":[17.48949,78.37935],"83e62da5":[17.49703,78.34591],"7f3e20a6":[17.48374,78.38099],"63bf4bf9":[17.48706,78.39089],"4e420754":[17.4,78.38994],"e34c028a":[17.45979,78.35039],"15523f61":[17.44945,78.39439],"f1ca185b":[17.4719,78.35721],"d82656f5":[17.48148,78.38097],"02050986":[17.4719,78.33537],"c0fe09fe":[17.48659,78.38896],"8ad92b6f":[17.49031,78.37915],"72481b2b":[17.48673,78.38567],"3ea11956":[17.48898,78.38294],"e6d32415":[17.45352,78.40079],"43ca2fd6":[17.48821,78.35322],"f46c0bef":[17.49088,78.35555],"104e25d6":[17.46755,78.36426],"809116c2":[17.45943,78.40068],"258c029d":[17.49088,78.35555],"b10f0948":[17.48808,78.35232],"5e962017":[17.4434,78.36068],"4c250c3c":[17.48904,78.38232],"a78921ba":[17.47198,78.36346],"e4f127ed":[17.46587,78.36633],"d09904d3":[17.45687,78.38673],"dd0b4a8f":[17.45956,78.40034],"1f9e088d":[17.4576,78.35084],"ebfe50c6":[17.5111,78.33558],"aa56140d":[17.49452,78.3528],"39ee022f":[17.47604,78.36338],"7da94f3c":[17.44498,78.35969],"ef7b0732":[17.48257,78.37147],"968e3aad":[17.49089,78.35521],"1d434795":[17.44409,78.39249],"8cd8149c":[17.46007,78.3533],"302c1a10":[17.48337,78.35724],"e090516b":[17.47336,78.34029],"9a146918":[17.4887,78.38534],"ec480ef1":[17.49414,78.3383],"ce1f0db4":[17.47398,78.3632],"4c2d5510":[17.49303,78.36873],"37054a64":[17.48624,78.37865],"88f01514":[17.48576,78.38934],"c3b660da":[17.46556,78.3671],"2a982ce2":[17.5111,78.33558],"86120d28":[17.45535,78.40366],"c1556d8a":[17.47552,78.38583],"fd6f149a":[17.48777,78.3874],"21ce1b7f":[17.47477,78.36293],"6b3f6c68":[17.4722,78.36344],"0382516c":[17.49771,78.41194],"c9222a08":[17.4933,78.3372],"709f0005":[17.47346,78.36343],"5fb534fb":[17.49202,78.36567],"68af0f25":[17.4553,78.38791],"a84b0455":[17.4609,78.35078],"96f22e61":[17.45347,78.40125],"b1001b58":[17.48424,78.35726],"0f2b25cb":[17.48417,78.36029],"435108b6":[17.48364,78.34842],"f6072aa4":[17.48896,78.38662],"06d24586":[17.47841,78.35875],"f0d31891":[17.47599,78.36464],"a16060a1":[17.5111,78.33558],"7b58064c":[17.46474,78.36342],"1c444888":[17.48315,78.39501],"238d1f53":[17.48844,78.38913],"cade7bae":[17.49235,78.36288],"d5c90e15":[17.47225,78.36158],"3ed8174d":[17.48981,78.37976],"79f0499b":[17.49105,78.3689],"325a0401":[17.48449,78.3949],"46421dce":[17.43936,78.39112],"cc32102d":[17.48943,78.38325],"da583722":[17.49629,78.37091],"70cb04a1":[17.5111,78.33558],"c00830c8":[17.48476,78.38745],"7d090a21":[17.47055,78.36572],"cbea194b":[17.46362,78.36451],"45c17e97":[17.48724,78.38789],"802d0bd6":[17.48365,78.37053],"aafc68f4":[17.494,78.357],"9fec1d28":[17.4609,78.35078],"472b5e65":[17.46188,78.36625],"752814cc":[17.44158,78.39029],"88b7536f":[17.43977,78.32744],"c5190835":[17.44505,78.39289],"94ea2414":[17.46572,78.36593],"33c5519d":[17.46726,78.37777],"ef4f60c0":[17.48848,78.38647],"03ef5e90":[17.44599,78.35591],"48e00479":[17.47742,78.36947],"c03f56a6":[17.46689,78.364],"5bff0f05":[17.41034,78.39132],"341d3972":[17.44369,78.39148],"17471807":[17.48812,78.40231],"21077483":[17.49391,78.37206],"21304488":[17.49489,78.40326],"21304853":[17.48657,78.36031],"21474097":[17.46195,78.35633],"21558631":[17.4909,78.34198],"21607909":[17.49759,78.38108],"21407005":[17.49103,78.35529],"21573698":[17.49103,78.35529],"19518865":[17.4715,78.3552],"21604254":[17.46873,78.35743]};
+const OFFICE=[17.4524776,78.3696755];
+const METROS=[["HITEC City",17.44903,78.38331],["Raidurg",17.44208,78.37715],["Durgam Cheruvu",17.44281,78.38763],["Madhapur",17.43723,78.40053],["JNTU College",17.49867,78.38881],["KPHB Colony",17.49382,78.40175]];
+const keyOf=u=>{let m=u.match(/([0-9a-f]{32})\/detail/);if(m)return m[1].slice(-8);m=u.match(/rent\/(\d{7,9})-/);return m?m[1]:null};
+let mapFilter="all",LMAP=null;
+function mapItems(){
+  const seen={},out=[];
+  const order=["top","three","two","twohalf","metro","verify","edge"];
+  for(const id of order){const t=TABS.find(x=>x.id===id);if(!t)continue;
+    for(const r of rowsOf(t)){const k=keyOf(r.url);if(!k||!PINS[k]||seen[k])continue;seen[k]=1;
+      const bhk=/3BHK|3-bhk/i.test(r.name+r.url)?"3":/2-5-bhk|2\.5/i.test(r.url+r.name)?"2.5":"2";
+      out.push({r,ll:PINS[k],bhk,top:id==="top",metro:!!r.metro||id==="metro",far:id==="edge"})}}
+  return out}
+function popup(o){const r=o.r,ask=r.maint===null;const ll=o.ll.join(",");
+  const dir="https://www.google.com/maps/dir/?api=1&origin="+OFFICE.join(",")+"&destination="+(r.x?r.x.dir.split("destination=")[1].split("&")[0]:ll)+"&travelmode=driving";
+  return `<div class="pop"><div class="pop-k">${r.x?"#"+r.x.rank+" · ":""}${o.bhk}BHK${r.soc?" · Society":""}</div><b class="pop-n">${esc(r.name)}</b><div class="pop-l">${esc(r.loc)}</div>
+  <div class="pop-p">${inr(ask?r.rent:r.total)}${ask?"+":""} <span>${ask?"+ maintenance":"/month all-in"}</span></div>
+  <div class="pop-l">${r.sqft.toLocaleString("en-IN")} sqft · ${esc(r.furn)} · ${r.park==="cb"?"Car + bike":"Car only"}</div>
+  <div class="pop-l">${r.x&&ORIGIN.office?"✓ "+esc(r.x.drive)+" (Google Maps)":distLabel(r)+(r.x?"":" · pin from listing")}</div>
+  <div class="pop-a"><a href="${r.dir}" target="_blank" rel="noopener">Directions</a><a class="on" href="${r.url}" target="_blank" rel="noopener">Listing</a></div></div>`}
+function drawMap(){
+  const el=document.getElementById("lmap");if(!el)return;
+  if(typeof L==="undefined"){el.innerHTML='<p class="maperr">The map needs an internet connection. Connect and reload the page.</p>';return}
+  if(LMAP){LMAP.remove();LMAP=null}
+  LMAP=L.map(el,{zoomControl:true,tap:true}).setView(OFFICE,13);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(LMAP);
+  [3,6].forEach(km=>L.circle(OFFICE,{radius:km*1000,color:"#0f6b6e",weight:1.5,dashArray:"6 6",fill:false}).addTo(LMAP).bindTooltip(km+" km",{permanent:true,direction:"top",className:"ring-l",offset:[0,-2]}).openTooltip(L.latLng(OFFICE[0]+km/111,OFFICE[1])));
+  L.marker(OFFICE,{icon:L.divIcon({className:"",html:'<div class="pin-office">Office</div>',iconSize:[60,26],iconAnchor:[30,13]}),zIndexOffset:1000}).addTo(LMAP).bindPopup("<b>Western Aqua</b><br>Enviri Global Service Centre");
+  METROS.forEach(([n,a,b])=>L.marker([a,b],{icon:L.divIcon({className:"",html:'<div class="pin-metro">M</div>',iconSize:[20,20],iconAnchor:[10,10]})}).addTo(LMAP).bindPopup("<b>"+n+" metro</b>"));
+  if(!ORIGIN.office){L.marker(ORIGIN.ll,{icon:L.divIcon({className:"",html:'<div class="pin-you">You</div>',iconSize:[46,24],iconAnchor:[23,12]}),zIndexOffset:900}).addTo(LMAP).bindPopup("<b>"+esc(ORIGIN.label)+"</b>");LMAP.setView(ORIGIN.ll,13)}
+  const items=mapItems().filter(o=>mapFilter==="all"||(mapFilter==="top"&&o.top)||(mapFilter==="3"&&o.bhk==="3")||(mapFilter==="2"&&o.bhk!=="3")||(mapFilter==="metro"&&o.metro));
+  items.sort((a,b)=>a.top-b.top).forEach(o=>{
+    const icon=o.top?L.divIcon({className:"",html:`<div class="pin-top">${o.r.x.rank}</div>`,iconSize:[26,26],iconAnchor:[13,13]})
+      :L.divIcon({className:"",html:`<div class="pin ${o.bhk==="3"?"p3":"p2"}${o.r.soc?" psoc":""}"></div>`,iconSize:[14,14],iconAnchor:[7,7]});
+    L.marker(o.ll,{icon,zIndexOffset:o.top?500:0}).addTo(LMAP).bindPopup(popup(o),{maxWidth:260});
+  });
+  document.getElementById("mapcount").textContent=items.length+" flats shown";
+  setTimeout(()=>LMAP&&LMAP.invalidateSize(),80);
+}
+function mapPanel(){
+  const f=[["all","All"],["top","Top picks"],["2","2BHK"],["3","3BHK"],["metro","Near metro"]];
+  return `<div class="mapbar">${f.map(([v,l])=>`<button type="button" class="chipbtn${mapFilter===v?" on":""}" data-f="${v}">${l}</button>`).join("")}</div>
+  <div id="lmap" role="region" aria-label="Map of flats"></div>
+  <div class="legend"><span><i class="pin-top">1</i>Top pick</span><span><i class="pin p2"></i>2BHK</span><span><i class="pin p3"></i>3BHK</span><span><i class="pin p2 psoc"></i>Gated society</span><span><i class="pin-metro">M</i>Metro</span><span><i class="ring"></i>3 / 6 km</span><span id="mapcount"></span></div>`}
+let ORIGIN={label:"Western Aqua office",ll:OFFICE,office:true};
+const havKm=(a,b)=>{const R=6371,r=x=>x*Math.PI/180,dl=r(b[0]-a[0]),dn=r(b[1]-a[1]);const q=Math.sin(dl/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(q))};
+const pinOf=r=>{const k=keyOf(r.url);return (k&&PINS[k])||null};
+// ponytail: road distance ≈ straight line × 1.3; Directions gives the real figure
+function distOf(r){if(ORIGIN.office)return r.km;const p=pinOf(r);return p?+(havKm(ORIGIN.ll,p)*1.3).toFixed(1):null}
+function distLabel(r){if(r.d==null)return "Tap Directions for distance";return r.d+" km from "+(ORIGIN.office?"office":ORIGIN.me?"you":ORIGIN.label)+((ORIGIN.office&&!r.kmNote)?"":" (est.)")}
+function dirOf(r){const p=pinOf(r);const dest=(r.x&&r.x.dir)?r.x.dir.split("destination=")[1].split("&")[0]:(p?p.join(","):encodeURIComponent(r.name+", "+r.loc+", Hyderabad"));return "https://www.google.com/maps/dir/?api=1&origin="+ORIGIN.ll.join(",")+"&destination="+dest+"&travelmode=driving"}
+function setOrigin(o,msg){ORIGIN=o;document.getElementById("originName").textContent=o.label;document.getElementById("useOffice").hidden=!!o.office;document.getElementById("locMsg").textContent=msg||"";if(!o.office){sortKey="km";sortDir=1}else if(sortKey==="km"){sortKey=null}render()}
+function locMsg(t){document.getElementById("locMsg").textContent=t}
+document.getElementById("useMe").onclick=()=>{
+  if(!navigator.geolocation){locMsg("This browser can't share location. Type an area instead.");return}
+  locMsg("Finding your location…");
+  navigator.geolocation.getCurrentPosition(p=>setOrigin({label:"Your current location",me:true,ll:[p.coords.latitude,p.coords.longitude]},"Sorted by nearest to you. Distances are road estimates."),
+    e=>locMsg(e.code===1?"Location permission was blocked. Allow it in the browser, or type an area instead.":"Couldn't get your location. Type an area instead."),{enableHighAccuracy:false,timeout:10000,maximumAge:300000})};
+document.getElementById("useOffice").onclick=()=>setOrigin({label:"Western Aqua office",ll:OFFICE,office:true});
+// ponytail: free OpenStreetMap geocoder (no API key, no billing); fine for a handful of people, ~1 search/sec limit
+document.getElementById("addrForm").onsubmit=async e=>{e.preventDefault();const q=document.getElementById("addr").value.trim();if(!q)return;locMsg("Searching…");
+  try{const r=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=in&viewbox=78.15,17.65,78.65,17.25&bounded=1&q="+encodeURIComponent(q+", Hyderabad"));const j=await r.json();
+    if(!j.length){locMsg("Couldn't find “"+q+"”. Try a nearby landmark or area name.");return}
+    setOrigin({label:q.replace(/\b\w/g,c=>c.toUpperCase()),ll:[+j[0].lat,+j[0].lon]},"Sorted by nearest to "+q+". Distances are road estimates.")}
+  catch(err){locMsg("Search failed. Check your internet and try again.")}};
+function render(){
+  const SHORT={top:"⭐ Top picks",map:"Map",metro:"Metro",verify:"Verify",edge:"Farther",soc:"Societies"};
+  tabsEl.innerHTML=TABS.map(t=>`<button role="tab" id="tab-${t.id}" aria-selected="${t.id===cur}" data-id="${t.id}" aria-label="${t.label}"><span class="lbl-full">${t.label}</span><span class="lbl-short">${SHORT[t.id]||t.label}</span>${t.map?"":`<span class="count">${t.rows.length}</span>`}</button>`).join("");
+  const t=TABS.find(x=>x.id===cur);
+  const sel=`<label class="sortbar" for="sort">Sort by <select id="sort">${[["","Best first"],["total","Lowest total"],["km",ORIGIN.office?"Nearest to office":"Nearest to you"],["sqft","Biggest"]].map(([v,l])=>`<option value="${v}"${(sortKey||"")===v?" selected":""}>${l}</option>`).join("")}</select></label>`;
+  if(t.map){panel.innerHTML=`<p class="intro">${esc(t.intro)}</p>`+mapPanel();panel.querySelectorAll(".chipbtn").forEach(b=>b.onclick=()=>{mapFilter=b.dataset.f;panel.querySelectorAll(".chipbtn").forEach(x=>x.classList.toggle("on",x===b));drawMap()});drawMap();return}
+  if(LMAP){LMAP.remove();LMAP=null}
+  panel.innerHTML=`<p class="intro">${esc(t.intro)}</p>${t.soc?"":sel}<div class="tablebox">${t.soc?socRows(t):listingRows(t)}</div>${t.soc?socCards(t):listingCards(t)}`;
+  const s=panel.querySelector("#sort");if(s)s.onchange=()=>{sortKey=s.value||null;sortDir=s.value==="sqft"?-1:1;render()};
+  panel.querySelectorAll("th[data-k]").forEach(th=>th.onclick=()=>{const k=th.dataset.k;sortDir=sortKey===k?-sortDir:1;sortKey=k;render()});
+}
+tabsEl.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;cur=b.dataset.id;sortKey=ORIGIN.office?null:"km";sortDir=1;try{localStorage.setItem("tab",cur)}catch(e){}render()});
+try{const s=localStorage.getItem("tab");if(s&&TABS.some(t=>t.id===s))cur=s}catch(e){}
+render();
+</script>
+</body>
+</html>
