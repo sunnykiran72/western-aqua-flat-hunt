@@ -177,6 +177,21 @@ a{color:var(--accent)}
 .rank.also{background:#e7f0ff;color:#1f4f99}
 .sec{font-size:15px;margin:10px 2px 0;color:var(--fg)}
 .sec small{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:2px}
+td .mk{grid-template-columns:1fr;margin-top:6px;min-width:120px}
+td .mkb{min-height:30px;font-size:12px}
+.mk{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mkb{font:inherit;font-size:13px;font-weight:600;min-height:38px;border-radius:10px;border:1px dashed var(--line);background:var(--surface);color:var(--muted);cursor:pointer}
+.mkb.on{border-style:solid;border-color:#d14b6a;background:#fde8ee;color:#a3244a}
+.mkb.on.v{border-color:var(--good);background:var(--good-soft);color:var(--good)}
+.card.viewed{opacity:.8}
+.card.viewed .ph{filter:grayscale(.5)}
+.rank.star{background:#fff4cc;color:#7a5a00}
+.tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+.tools .sortbar{margin:0}
+.hv{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);min-height:36px}
+.hv input{width:18px;height:18px;accent-color:var(--accent)}
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:14px;padding:24px 18px;text-align:center;color:var(--muted)}
+.empty b{color:var(--fg);font-size:15px}
 .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .facts div{padding:8px 10px;display:flex;flex-direction:column;gap:1px;min-width:0}
 .facts div{background:var(--surface)}
@@ -242,6 +257,7 @@ const NB="https://www.nobroker.in/property/";
 // parking: "cb"=car+bike listed, "c"=car only listed (confirm bike), flags: "soc" multi-block society
 const TABS=[
 {id:"top",label:"Top picks",intro:"",rows:[]},
+{id:"short",label:"Shortlist",intro:"",rows:[]},
 {id:"map",label:"Map",intro:"Every flat with a map pin, around the office. Numbered dark pins are the Top picks. Most pins are the exact building found on Google Maps; faded pins are approximate (area only). Tap any pin for price, size and buttons for the listing and directions.",map:true,rows:[]},
 {id:"two",label:"2BHK",intro:"Within about 6 km of the office by road, total ≤ ₹35k, and car parking listed. Includes a full NoBroker sweep of everything around the office on 6 Dec (distances for these are estimated from the listing's map pin). Flats marked “Confirm bike” list car parking only, so ask the owner about a bike slot.",rows:[
 ["Bhanu Township (Prajay City)","Janapriya Nagar, Hafeezpet",4.6,"est.",30000,2500,1200,"Semi","c","updated 30 Oct 2026","Large gated township. Owner listing, no brokerage. 1 covered + 1 open slot. Listed over a month ago, so check it's still available.","https://housing.com/rent/21407005-1200-sqft-2-bhk-apartment-on-rent-in-hafeezpet-hyderabad","soc"],
@@ -425,7 +441,7 @@ const tabsEl=document.getElementById("tabs"),panel=document.getElementById("pane
 let cur="top", sortKey=null, sortDir=1;
 
 function listingRows(t){
-  const rows=rowsOf(t);
+  const rows=rowsOf(t).filter(r=>!(hideViewed&&cur!=="short"&&MARK[kOf(r)]&&MARK[kOf(r)].v));
   const cols=[["name","Society"],["km","Km"],["rent","Rent"],["maint","Maint."],["total","Total"],["sqft","Sqft"],["furn","Furnishing"],["park","Parking"],["posted","Posted"],["notes","Notes"]];
   return `<table><thead><tr>${cols.map(([k,l])=>`<th data-k="${k}">${l}${sortKey===k?(sortDir>0?" ▲":" ▼"):""}</th>`).join("")}<th>Listing</th></tr></thead><tbody>${rows.map(r=>`<tr>
 <td>${(()=>{const ph=photosOf(r);return ph.length?`<button type="button" class="tthumb" data-k="${esc(keyOf(r.url)||"")}" aria-label="View ${ph.length} photos"><img src="${ph[0].src}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"><span>${ph.length}</span></button>`:""})()}<div class="name">${esc(r.name)} ${r.soc?'<span class="pill ok">Society</span>':""}</div><div class="loc">${esc(r.loc)}</div></td>
@@ -438,7 +454,7 @@ function listingRows(t){
 <td>${r.park==="cb"?'<span class="pill ok">Car + bike</span>':'<span class="pill chk">Confirm bike</span>'}</td>
 <td style="white-space:nowrap">${esc(r.posted)}</td>
 <td class="notes">${r.x?`<b>${r.x.also?"Also good":"#"+r.x.rank}</b> `:""}${(()=>{const g=geoOf(r);return g?`<b>${esc(distLabel(r))}</b><br>${esc(g[3]||"")} <i>(${QUAL[g[2]]})</i><br>`:""})()}${r.metro?`<b>${esc(r.metro)}</b><br>`:""}${esc(r.notes)}</td>
-<td><a href="${r.url}" target="_blank" rel="noopener">Open</a><br><a href="${r.dir}" target="_blank" rel="noopener">Directions</a></td></tr>`).join("")}</tbody></table>`;
+<td><a href="${r.url}" target="_blank" rel="noopener">Open</a><br><a href="${r.dir}" target="_blank" rel="noopener">Directions</a>${markBar(r)}</td></tr>`).join("")}</tbody></table>`;
 }
 const postedTs=p=>{const m=String(p).match(/(\d{1,2}) ([A-Z][a-z]{2})(?: (\d{4}))?/);return m?Date.parse(m[1]+" "+m[2]+" "+(m[3]||"2026")):null};
 const rowObj=r=>({name:r[0],loc:r[1],km:r[2],kmNote:r[3],rent:r[4],maint:r[5],sqft:r[6],furn:r[7],park:r[8],posted:r[9],notes:r[10],url:r[11],soc:r[12]==="soc",metro:r[13]||"",x:r[14]||null,total:r[4]+(r[5]==null?0:r[5])});
@@ -458,8 +474,8 @@ function listingCards(t){
   let alsoShown=false;return `<div class="cards">${rowsOf(t).map(r=>{const head=(r.x&&r.x.also&&!alsoShown&&!sortKey)?(alsoShown=true,`<h2 class="sec">Also worth checking <small>miss one small rule – shown on each card</small></h2>`):"";
     const ask=r.maint===null;
     const split=ask?`Rent ${inr(r.rent)} · maintenance not stated, ask the owner`:r.maint===0?`Rent ${inr(r.rent)} · maintenance included`:`Rent ${inr(r.rent)} + maintenance ${inr(r.maint)}`;
-    const gq=(geoOf(r)||[0,0,"a"])[2];return head+`<article class="card${r.soc?" is-soc":""} lqc-${gq}" data-key="${esc(keyOf(r.url)||"")}">${photoStrip(r)}${lqBar(r)}<div class="card-body">
-  <div class="card-head">${r.x&&r.x.also?`<span class="rank also">Also good</span><span class="dist">${PIN}${distLabel(r)}</span>`:r.x&&ORIGIN.office?`<span class="rank">#${r.x.rank}</span><span class="dist verified">${CHECK}${esc(r.x.drive)}</span>`:r.x?`<span class="rank">#${r.x.rank}</span><span class="dist">${PIN}${distLabel(r)}</span>`:`<span class="dist">${PIN}${distLabel(r)}</span>`}<div class="tags">${r.soc?'<span class="pill ok">Society</span>':""}${ask?'<span class="pill chk">Ask maintenance</span>':""}</div></div>
+    const gq=(geoOf(r)||[0,0,"a"])[2];if(hideViewed&&cur!=="short"&&MARK[kOf(r)]&&MARK[kOf(r)].v)return head;return head+`<article class="card${r.soc?" is-soc":""} lqc-${gq}${(MARK[kOf(r)]||{}).v?" viewed":""}" data-key="${esc(keyOf(r.url)||"")}">${photoStrip(r)}${lqBar(r)}<div class="card-body">
+  <div class="card-head">${!r.x&&TOPKEYS[keyOf(r.url)]<=TOPN?`<span class="rank star">⭐ Top pick #${TOPKEYS[keyOf(r.url)]}</span>`:""}${r.x&&r.x.also?`<span class="rank also">Also good</span><span class="dist">${PIN}${distLabel(r)}</span>`:r.x&&ORIGIN.office?`<span class="rank">#${r.x.rank}</span><span class="dist verified">${CHECK}${esc(r.x.drive)}</span>`:r.x?`<span class="rank">#${r.x.rank}</span><span class="dist">${PIN}${distLabel(r)}</span>`:`<span class="dist">${PIN}${distLabel(r)}</span>`}<div class="tags">${r.soc?'<span class="pill ok">Society</span>':""}${ask?'<span class="pill chk">Ask maintenance</span>':""}</div></div>
   <div><h3 class="name">${esc(r.name)}</h3><div class="loc">${esc(r.loc)}</div>${(()=>{const g=geoOf(r);return g?`<div class="addr">${PIN}<span>${esc(g[3]||r.loc)}${g[2]==="b"?`<em class="q qb">✓ Exact on Google Maps</em>`:""}</span></div>`:""})()}${r.metro?`<div class="metro">${TRAIN}${esc(r.metro)}</div>`:""}${ruleLine(r)}</div>
   <div class="money${ask?" ask":""}"><b>${inr(ask?r.rent:r.total)}${ask?"+":""}</b><span class="per">${ask?"/month + maintenance":"/month all-in"}</span><span class="split">${split}</span></div>
   <div class="facts">
@@ -472,7 +488,7 @@ function listingCards(t){
   </div>
   ${r.notes?`<p class="notes">${esc(r.notes)}</p>`:""}
 </div>
-<div class="card-foot two"><small>${esc(r.posted)} · on ${site(r.url)}</small><div class="acts"><a class="btn ghost" href="${r.dir}" target="_blank" rel="noopener" title="Route from your current location">${(!ORIGIN.office&&!ORIGIN.me)?"Directions":"Directions from me"}</a><a class="btn" href="${r.url}" target="_blank" rel="noopener">Listing ${OUT}</a></div></div>
+<div class="card-foot two">${markBar(r)}<small>${esc(r.posted)} · on ${site(r.url)}</small><div class="acts"><a class="btn ghost" href="${r.dir}" target="_blank" rel="noopener" title="Route from your current location">${(!ORIGIN.office&&!ORIGIN.me)?"Directions":"Directions from me"}</a><a class="btn" href="${r.url}" target="_blank" rel="noopener">Listing ${OUT}</a></div></div>
 </article>`}).join("")}</div>`;
 }
 function socCards(t){
@@ -642,19 +658,35 @@ const HOW={
  soc:()=>`<p>Named gated communities. “In budget” ones regularly have flats under ₹35k, so watch for new listings.</p>`,
  map:()=>`<p>Dark numbered pins are Top picks. Pin colours: blue = 2BHK, purple = 3BHK. An <b>amber ring</b> means the owner’s pin (not exact); <b>faded with a red dashed ring</b> means approximate (area only).</p>`};
 function howBox(t){return "";const f=HOW[t.id];return f?`<details class="how"><summary>How this list was chosen</summary>${f()}</details>`:""}
+
+// ---- Shortlist + Viewed: saved on this phone/browser only (localStorage) ----
+let MARK={};try{MARK=JSON.parse(localStorage.getItem("fh-marks")||"{}")}catch(e){}
+let hideViewed=false;try{hideViewed=localStorage.getItem("fh-hideviewed")==="1"}catch(e){}
+const kOf=r=>keyOf(r.url)||"sy:"+r.name;
+const saveMarks=()=>{try{localStorage.setItem("fh-marks",JSON.stringify(MARK))}catch(e){}};
+function toggleMark(k,f){const m=MARK[k]||{};if(m[f])delete m[f];else m[f]=f==="v"?new Date().toLocaleDateString("en-IN",{day:"numeric",month:"short"}):1;if(Object.keys(m).length)MARK[k]=m;else delete MARK[k];saveMarks()}
+function buildShort(){const seen={},rows=[];for(const id of ["top","two","twohalf","three","metro","verify","edge"]){const t=TABS.find(x=>x.id===id);if(!t)continue;
+  for(const raw of t.rows){const r=rowObj(raw);const k=kOf(r);if(seen[k]||!(MARK[k]&&MARK[k].s))continue;seen[k]=1;rows.push(raw)}}
+  TABS.find(t=>t.id==="short").rows=rows}
+function markBar(r){const m=MARK[kOf(r)]||{};return `<div class="mk"><button type="button" class="mkb${m.s?" on":""}" data-act="s" data-k="${esc(kOf(r))}" aria-pressed="${!!m.s}">${m.s?"♥ Shortlisted":"♡ Shortlist"}</button><button type="button" class="mkb${m.v?" on v":""}" data-act="v" data-k="${esc(kOf(r))}" aria-pressed="${!!m.v}">${m.v?"✓ Viewed "+esc(m.v):"Mark as viewed"}</button></div>`}
 function render(){
-  const SHORT={top:"⭐ Top picks",map:"🗺 Map",metro:"Near metro",verify:"Verify",edge:"Farther",soc:"Societies"};
-  const ORDER=["top","two","twohalf","three","map","metro","verify","edge","soc"];
+  buildShort();
+  const SHORT={top:"⭐ Top picks",short:"♥ Shortlist",map:"🗺 Map",metro:"Near metro",verify:"Verify",edge:"Farther",soc:"Societies"};
+  const ORDER=["top","short","two","twohalf","three","map","metro","verify","edge","soc"];
   tabsEl.innerHTML=ORDER.map(id=>TABS.find(t=>t.id===id)).filter(Boolean).map(t=>`<button role="tab" id="tab-${t.id}" aria-selected="${t.id===cur}" data-id="${t.id}" aria-label="${t.label}"><span class="lbl-full">${t.label}</span><span class="lbl-short">${SHORT[t.id]||t.label}</span>${t.map?"":`<span class="count">${t.rows.length}</span>`}</button>`).join("");
   const on=tabsEl.querySelector('[aria-selected="true"]');if(on)tabsEl.scrollTo({left:on.offsetLeft-tabsEl.clientWidth/2+on.clientWidth/2,behavior:"smooth"});
   const t=TABS.find(x=>x.id===cur);
   const sel=`<label class="sortbar" for="sort">Sort by <select id="sort">${[["",cur==="top"?"Priority order":"Best first"],["total","Lowest price (all-in)"],["km",ORIGIN.office?"Nearest to office":"Nearest to you"],["sqft","Biggest first"],["posted","Newest first"]].map(([v,l])=>`<option value="${v}"${(sortKey||"")===v?" selected":""}>${l}</option>`).join("")}</select></label>`;
   if(t.map){panel.innerHTML=howBox(t)+mapPanel();panel.querySelectorAll(".chipbtn").forEach(b=>b.onclick=()=>{mapFilter=b.dataset.f;panel.querySelectorAll(".chipbtn").forEach(x=>x.classList.toggle("on",x===b));drawMap()});drawMap();return}
   if(LMAP){LMAP.remove();LMAP=null}
-  panel.innerHTML=`${howBox(t)}${t.soc?"":sel}<div class="tablebox">${t.soc?socRows(t):listingRows(t)}</div>${t.soc?socCards(t):listingCards(t)}`;
+  const hv=`<label class="hv"><input type="checkbox" id="hideViewed"${hideViewed?" checked":""}> Hide viewed</label>`;
+  if(t.id==="short"&&!t.rows.length){panel.innerHTML=`<div class="empty"><b>Your shortlist is empty</b><p>Tap “♡ Shortlist” on any flat to save it here. Use “Mark as viewed” after you visit or call. Saved on this phone only.</p></div>`;return}
+  panel.innerHTML=`${howBox(t)}${t.soc?"":`<div class="tools">${sel}${t.id==="short"?"":hv}</div>`}<div class="tablebox">${t.soc?socRows(t):listingRows(t)}</div>${t.soc?socCards(t):listingCards(t)}`;
   panel.querySelectorAll(".card .ph-item").forEach(b=>b.onclick=()=>{const k=b.closest(".card").dataset.key;let row=null;for(const t of TABS){if(t.soc||t.map)continue;row=rowsOf(t).find(x=>keyOf(x.url)===k);if(row)break}if(row)openLightbox(row,+b.dataset.i)});
   panel.querySelectorAll(".tthumb").forEach(b=>b.onclick=()=>{const k=b.dataset.k;let row=null;for(const t of TABS){if(t.soc||t.map)continue;row=rowsOf(t).find(x=>keyOf(x.url)===k);if(row)break}if(row)openLightbox(row,0)});
   panel.querySelectorAll(".ph").forEach(initCarousel);
+  panel.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{toggleMark(b.dataset.k,b.dataset.act);const y=window.scrollY;render();window.scrollTo(0,y)});
+  const hvb=panel.querySelector("#hideViewed");if(hvb)hvb.onchange=()=>{hideViewed=hvb.checked;try{localStorage.setItem("fh-hideviewed",hideViewed?"1":"0")}catch(e){}render()};
   const s=panel.querySelector("#sort");if(s)s.onchange=()=>{sortKey=s.value||null;sortDir=(s.value==="sqft"||s.value==="posted")?-1:1;render()};
   panel.querySelectorAll("th[data-k]").forEach(th=>th.onclick=()=>{const k=th.dataset.k;sortDir=sortKey===k?-sortDir:1;sortKey=k;render()});
 }
