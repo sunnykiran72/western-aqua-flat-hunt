@@ -165,6 +165,9 @@ a{color:var(--accent)}
 .lq-a{background:#fde4e1;color:#8a2219;border-bottom:1px solid #f1a39b}
 .card.lqc-p{border:1.5px solid #f0b94a}
 .card.lqc-a{border:1.5px solid #e2685c}
+.pcbar{font-size:11.5px;line-height:1.35;padding:6px 12px;font-weight:600}
+.pc-a{background:#fde4e1;color:#8a2219;border-bottom:1px solid #f1a39b}
+.pc-p{background:#fff4dc;color:#7a4b00;border-bottom:1px solid #f0c66b}
 .rchk{margin-top:6px;font-size:11.5px;line-height:1.5;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
 .rchk.ok{color:var(--good);font-weight:700}
 .rchk.miss span{color:var(--muted);font-weight:600}
@@ -283,7 +286,7 @@ const TABS=[
 ["Bhanu Township Dahlia Block","Bhanu Township, Hafeezpet",5.9,"",29000,2000,1180,"Semi","cb","27 Nov 2026","Gated township – ★4.1 · 201 Google reviews. Fully gated community. Building 10+ yrs old. Floor 5 of 5.",NB+"2-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-29000/8a9fba827c786671017c78edd90354a1/detail","soc"],
 ["Endeco's Lakeview Apartments","Old Hafeezpet, opposite Genpact building",6.2,"",35000,0,1200,"Semi","cb","20 Nov 2026","Gated township – ★3.9 · 68 Google reviews. Lift, Clubhouse, Park.",NB+"2-bhk-apartment-for-rent-in-hafeezpet-hyderabad-for-rs-38000/8a9f8e84928e97cf01928ef70b421d75/detail","soc"],
 ["Venkata Sai Green City","Allapur, Borabanda",6.4,"",32000,0,1175,"Fully furnished","cb","3 Dec 2026","Gated township – ★4.3 · 192 Google reviews. Lift, Clubhouse, Swimming pool, Kids play area, Park. Open to any tenant (families welcome).",NB+"2-bhk-apartment-for-rent-in-new-allapur-hyderabad-for-rs-32000/8a9f8ec38fc5bd34018fc5e603bd035b/detail","soc"],
-["Rain Tree Park (Malaysian Township)","Malaysian Township, KPHB",6.5,"",18000,0,1240,"Fully furnished","c","30 Nov 2026","Gated township – ★4.3 · 1,635 Google reviews. Lift, Clubhouse, Swimming pool, Kids play area, Park, Shopping. 8-floor towers. ⚠ ₹18k for a furnished 2BHK here is far below the usual rate – likely a typo or bait listing. Verify in person and never pay a token advance before seeing it. Owner listed it for company lease – ask if a family is OK. Car parking only listed – confirm a bike spot.",NB+"2-bhk-apartment-for-rent-in-malaysian-township-kphb-kukatpally-hyderabad-te-hyderabad-for-rs-18000/8aa9bab5a0843a7f01a084da770e6709/detail","soc"],
+["Rain Tree Park (Malaysian Township)","Malaysian Township, KPHB",6.5,"",18000,0,1240,"Fully furnished","c","30 Nov 2026","Gated township – ★4.3 · 1,635 Google reviews. Lift, Clubhouse, Swimming pool, Kids play area, Park, Shopping. 8-floor towers. Owner listed it for company lease – ask if a family is OK. Car parking only listed – confirm a bike spot.",NB+"2-bhk-apartment-for-rent-in-malaysian-township-kphb-kukatpally-hyderabad-te-hyderabad-for-rs-18000/8aa9bab5a0843a7f01a084da770e6709/detail","soc"],
 ["Fortune Heights","Madeenaguda, Viswaswara Nagar Colony, Tiwari Nagar",6.7,"",30000,3074,1540,"Semi","cb","8 Nov 2026","Gated township – ★4.1 · 1,027 Google reviews. Gym. 12-floor towers.",NB+"3-bhk-apartment-for-rent-in-madinaguda-hyderabad-for-rs-30000/8a9f88838d90cb28018d916eb19952d2/detail","soc"],
 ["Neelima Cheguri Enclave","Madinaguda",6.9,"",20000,1000,1200,"Semi","cb","2 Dec 2026","Gated township – ★3.8 · 65 Google reviews.",NB+"2-bhk-apartment-for-rent-in-madinaguda-hyderabad-for-rs-20000/8aa9a153a148c7d801a148d193c003df/detail","soc"],
 ["Pranavas Lotus Park","Old Mumbai Hwy near Harsha Toyota ",2.0,"",37000,0,1250,"Fully furnished","cb","8 Dec 2026","Gated township – ★4.2 · 310 Google reviews. Lift, Clubhouse, Swimming pool, Kids play area, Park, Shopping.",NB+"2-bhk-apartment-for-rent-in-kothaguda-hyderabad-for-rs-37000/8a9f8e8395516090019551a93f171d5b/detail","soc"],
@@ -577,7 +580,7 @@ function listingCards(t){
   let alsoShown=false,gcSec=-1;return `<div class="cards">${rowsOf(t).map(r=>{const gk=(geoOf(r)||[])[4];let head=(r.x&&r.x.also&&!alsoShown&&!sortKey)?(alsoShown=true,`<h2 class="sec">Also worth checking <small>miss one small rule – shown on each card</small></h2>`):"";if(t.id==="gc"&&!sortKey){const sec=gk>7?2:(r.rent||0)+(r.maint||0)>35000?1:0;if(sec>gcSec){gcSec=sec;head=[`<h2 class="sec">Within 7 km · in budget <small>Large gated townships with clubhouse, park and play areas – good for parents to walk and spend time</small></h2>`,`<h2 class="sec">Within 7 km · a little over budget <small>₹36–38k all-in – worth asking the owner to come down</small></h2>`,`<h2 class="sec">7–12 km away <small>Bigger townships, but a longer drive (20–30 min)</small></h2>`][sec]}}
     const ask=r.maint===null;
     const split=ask?`Rent ${inr(r.rent)} · maintenance not stated, ask the owner`:r.maint===0?`Rent ${inr(r.rent)} · maintenance included`:`Rent ${inr(r.rent)} + maintenance ${inr(r.maint)}`;
-    const gq=(geoOf(r)||[0,0,"a"])[2];if(hideViewed&&cur!=="short"&&MARK[kOf(r)]&&MARK[kOf(r)].v)return head;return head+`<article class="card${r.soc?" is-soc":""} lqc-${gq}${(MARK[kOf(r)]||{}).v?" viewed":""}" data-key="${esc(keyOf(r.url)||"")}">${photoStrip(r)}${lqBar(r)}<div class="card-body">
+    const gq=(geoOf(r)||[0,0,"a"])[2];if(hideViewed&&cur!=="short"&&MARK[kOf(r)]&&MARK[kOf(r)].v)return head;return head+`<article class="card${r.soc?" is-soc":""} lqc-${(PCHK[keyOf(r.url)]||[])[0]||gq}${(MARK[kOf(r)]||{}).v?" viewed":""}" data-key="${esc(keyOf(r.url)||"")}">${photoStrip(r)}${pcBar(r)}${lqBar(r)}<div class="card-body">
   <div class="card-head">${!r.x&&TOPKEYS[keyOf(r.url)]<=TOPN?`<span class="rank star">⭐ Top pick #${TOPKEYS[keyOf(r.url)]}</span>`:""}${r.x&&r.x.also?`<span class="rank also">Also good</span><span class="dist">${PIN}${distLabel(r)}</span>`:r.x&&ORIGIN.office?`<span class="rank">#${r.x.rank}</span><span class="dist verified">${CHECK}${esc(r.x.drive)}</span>`:r.x?`<span class="rank">#${r.x.rank}</span><span class="dist">${PIN}${distLabel(r)}</span>`:`<span class="dist">${PIN}${distLabel(r)}</span>`}<div class="tags">${r.soc?'<span class="pill ok">Society</span>':""}${ask?'<span class="pill chk">Ask maintenance</span>':""}</div></div>
   <div><h3 class="name">${esc(r.name)}</h3><div class="loc">${esc(r.loc)}</div>${(()=>{const g=geoOf(r);return g?`<div class="addr">${PIN}<span>${esc(g[3]||r.loc)}${g[2]==="b"?`<em class="q qb">✓ Exact on Google Maps</em>`:""}</span></div><button type="button" class="cpy" data-copy="${esc(kOf(r))}">📋 Copy location link</button>`:""})()}${r.metro?`<div class="metro">${TRAIN}${esc(r.metro)}</div>`:""}${ruleLine(r)}</div>
   <div class="money${ask?" ask":""}"><b>${inr(ask?r.rent:r.total)}${ask?"+":""}</b><span class="per">${ask?"/month + maintenance":"/month all-in"}</span><span class="split">${split}</span></div>
@@ -735,12 +738,12 @@ function autoWhy(r){const g=geoOf(r),p=[];if(g[5]<=9)p.push("very close");if(r.t
 let ELIG=0,TOPKEYS={};
 function buildTop(){const seen={},pool=[];
   for(const id of ["two","twohalf","three","metro"]){const t=TABS.find(x=>x.id===id);if(!t)continue;
-    for(const raw of t.rows){const r=rowObj(raw);const k=keyOf(r.url)||"sy:"+r.name;if(seen[k])continue;seen[k]=1;if(passes(r))pool.push({r,raw,s:scoreOf(r)})}}
+    for(const raw of t.rows){const r=rowObj(raw);const k=keyOf(r.url)||"sy:"+r.name;if(seen[k])continue;seen[k]=1;if(passes(r)&&(PCHK[k]||[])[0]!=="a")pool.push({r,raw,s:scoreOf(r)})}}
   ELIG=pool.length;pool.sort((a,b)=>a.s-b.s);const top=pool.slice(0,TOPN);
   const soft=(r)=>{const c=checks(r),g=geoOf(r),age=ageOf(r),bad=c.map((x,i)=>x.ok?null:i).filter(i=>i!=null);if(bad.length!==1||!g||g[5]==null)return false;const i=bad[0];
     return (i===3&&g[2]==="p")||(i===2&&g[4]<=7.5)||(i===6&&age!=null&&age<=45)||(i===5&&r.sqft>=900)};
   const seen2={},alsoPool=[];for(const id of ["two","twohalf","three","metro"]){const t=TABS.find(x=>x.id===id);if(!t)continue;
-    for(const raw of t.rows){const r=rowObj(raw);const k=keyOf(r.url)||"sy:"+r.name;if(seen2[k]||passes(r))continue;seen2[k]=1;if(r.maint!=null&&r.total<=35000&&soft(r))alsoPool.push({r,raw,s:scoreOf(r)})}}
+    for(const raw of t.rows){const r=rowObj(raw);const k=keyOf(r.url)||"sy:"+r.name;if(seen2[k]||passes(r))continue;seen2[k]=1;if(r.maint!=null&&r.total<=35000&&soft(r)&&(PCHK[k]||[])[0]!=="a")alsoPool.push({r,raw,s:scoreOf(r)})}}
   alsoPool.sort((a,b)=>a.s-b.s);const also=alsoPool.slice(0,ALSON);
   TOPKEYS=Object.fromEntries(pool.map((o,i)=>[keyOf(o.r.url),i+1]));
   const mk=(o,i,grp)=>{const r=o.r,g=geoOf(r),raw=o.raw.slice(0,14);while(raw.length<14)raw.push("");
@@ -748,6 +751,16 @@ function buildTop(){const seen={},pool=[];
     raw[14]={rank:grp?"":String(i+1),also:grp,drive:g[5]+" min drive · "+g[4]+" km",addr:g[3],dir:"https://www.google.com/maps/dir/?api=1&destination="+g[0]+","+g[1]+"&travelmode=driving"};if(grp)raw[10]=(checks(o.r).find(c=>!c.ok)||{}).bad+". "+raw[10];return raw};
   TABS.find(t=>t.id==="top").rows=top.map((o,i)=>mk(o,i,false)).concat(also.map((o,i)=>mk(o,i,true)))}
 function ruleLine(r){if(cur==="top"||passes(r))return "";const miss=checks(r).filter((c,i)=>!c.ok&&i!==3);return miss.length?`<div class="rchk miss"><span>Misses:</span>${miss.map(c=>`<em>${esc(c.bad)}</em>`).join("")}</div>`:""}
+const PCHK={ // ponytail: hand-checked on 12 Dec 2026 against other listings in the same society / area
+"770e6709":["a","Price looks too low: other flats in this township ask ₹45–55k (3BHK). Only 3 photos, listed for company lease. Could be a typo or bait – see it before paying anything."],
+"e4df371e":["a","Price looks too low: other 3BHKs in Mahindra Ashvita ask ₹48–70k right now. Only 1 photo. Confirm the rent on call before visiting."],
+"7caa5dac":["a","Price looks too low: a fully furnished 3BHK for ₹25k, with only 1 photo. Confirm it's real before visiting."],
+"17471807":["a","Price looks too low: a 1,933 sqft 3BHK for ₹27k is about half the area rate. Confirm with the agent."],
+"7d090a21":["p","Cheaper than usual for Kondapur (about ₹16.5/sqft vs ₹24 typical). Only 1 photo – ask for more."],
+"93c003df":["p","A bit cheaper than usual for this size. Ground floor of a 2-floor building – ask about water and parking."],
+"5e962017":["p","Odd split: ₹20k rent + ₹8k maintenance. Ask what the maintenance covers – total is still ₹28k."],
+"b19952d2":["p","About ₹3–7k cheaper than other 3BHKs in Fortune Heights (₹35–40k). Good deal if it checks out – ask why."]};
+function pcBar(r){const p=PCHK[keyOf(r.url)];return p?`<div class="pcbar pc-${p[0]}">⚠ ${p[1]}</div>`:""}
 const LQ={p:"Approx. location (owner’s pin) – confirm with owner",a:"Area only – ask owner for exact address"};
 function lqBar(r){const g=geoOf(r);if(!g)return `<div class="lqbar lq-a">⚠ No address – ask the owner</div>`;return g[2]==="b"?"":`<div class="lqbar lq-${g[2]}">${g[2]==="a"?"⚠ ":"📍 "}${LQ[g[2]]}</div>`}
 const HOW={
