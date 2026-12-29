@@ -80,6 +80,25 @@ a{color:var(--accent)}
 .card-foot.two .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .btn.ghost{background:var(--surface);color:var(--accent);border:1.5px solid var(--accent)}
 
+#pmap{height:min(52vh,460px);min-height:300px;border-radius:14px;border:1px solid var(--line);overflow:hidden;z-index:0}
+.pin-add{display:flex;align-items:center;justify-content:center;width:22px;height:22px;margin:2px;border-radius:50%;background:#8a97a5;color:#fff;font:700 16px/1 system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.pin-done{background:var(--good)}
+.plan-sum{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:12px 0}
+.plan-sum p{margin:0 0 10px}.plan-sum p:last-child{margin:0}
+.plan-cols{display:grid;gap:8px 24px}
+@media (min-width:900px){.plan-cols{grid-template-columns:1fr 1fr}}
+.stops{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}
+.stop{display:flex;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stop .pin-top{flex:0 0 26px}.stop.done{opacity:.65}.stop.done .pin-top{background:var(--good)}
+.stop-b{flex:1;min-width:0}.stop-n{font-size:16px}.stop-b small,.pick small{display:block;font-size:12.5px;color:var(--muted)}
+.stop ul{list-style:none;margin:6px 0 10px;padding:0}.stop li li,.stop ul li{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:3px 0}
+.stop{position:relative}.stop-x{position:absolute;top:0;right:0;width:44px;height:44px;border:0;background:none;color:var(--muted);font-size:15px;cursor:pointer}.stop-n{display:block;padding-right:34px}.stop-b .stop-a .btn,.stop-b .stop-a .chipbtn{padding:0 12px}
+.stop-a{display:flex;flex-wrap:wrap;gap:8px}.stop-a .chipbtn,.stop-a .btn{min-height:44px;min-width:44px}.chipbtn:disabled{opacity:.35;cursor:default}
+.pick{border:1px solid var(--line);border-radius:14px;background:var(--surface);margin:0 0 10px;padding:4px 12px 8px;min-width:0}
+.pick legend{font-weight:700;padding:0 4px}
+.pick label{display:flex;gap:12px;align-items:center;min-height:44px;padding:4px 0;cursor:pointer}
+.pick input{width:22px;height:22px;flex:0 0 22px;accent-color:var(--accent)}
+.pop-a .btn{border:0;font:inherit;font-weight:600;cursor:pointer;flex:1}
 #lmap{height:min(70vh,620px);min-height:380px;border-radius:14px;border:1px solid var(--line);overflow:hidden;background:var(--bg);z-index:0}
 .maperr{padding:24px;color:var(--muted)}
 .mapbar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
@@ -320,6 +339,7 @@ const TABS=[
 ]},
 {id:"top",label:"Top picks",intro:"",rows:[]},
 {id:"short",label:"Shortlist",intro:"",rows:[]},
+{id:"plan",label:"Visit plan",plan:true,intro:"",rows:[]},
 {id:"map",label:"Map",intro:"Every flat with a map pin, around the office. Numbered dark pins are the Top picks. Most pins are the exact building found on Google Maps; faded pins are approximate (area only). Tap any pin for price, size and buttons for the listing and directions.",map:true,rows:[]},
 {id:"vsgc",label:"Near Green City",intro:"Everything on NoBroker within about 4 km of Venkata Sai Green City (Borabanda) with car and bike parking, total ≤ ₹38k, still active on 28 Dec 2026. Sorted nearest to Green City first. Road km to the office is estimated. Housing.com had nothing extra here: its in-budget flats around Borabanda were independent houses with no proper parking.",rows:[
 ["Venkata Sai Green City","Allapur, Borabanda",6.4,"",33000,2000,1175,"Fully furnished","cb","3 Dec 2026","Gated township – ★4.3 · 192 Google reviews. Lift, Clubhouse, Swimming pool, Kids play area, Park. Open to any tenant (families welcome).",NB+"2-bhk-apartment-for-rent-in-new-allapur-hyderabad-for-rs-32000/8a9f8ec38fc5bd34018fc5e603bd035b/detail","soc"],
@@ -789,16 +809,95 @@ async function shareOut(title,text){
 function mapsLink(r){const p=pinOf(r);return "https://www.google.com/maps/dir/?api=1&destination="+(p?p.join(","):encodeURIComponent(r.name+", "+r.loc+", Hyderabad"))+"&travelmode=driving"}
 function toast(msg){let t=document.getElementById("toast");if(!t){t=document.createElement("div");t.id="toast";t.setAttribute("role","status");document.body.appendChild(t)}t.textContent=msg;t.className="show";clearTimeout(t._h);t._h=setTimeout(()=>t.className="",2200)}
 async function copyText(txt){try{await navigator.clipboard.writeText(txt);return true}catch(e){const ta=document.createElement("textarea");ta.value=txt;ta.setAttribute("readonly","");ta.style.cssText="position:fixed;top:0;left:0;opacity:0";document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,txt.length);let ok=false;try{ok=document.execCommand("copy")}catch(_){}ta.remove();return ok}}
+// ---- Visit plan: pick flats, see them as numbered stops on a map. Flats in one community share a stop. Saved on this phone only ----
+const stopName=r=>r.name.split(/[,(]/)[0].trim();
+const goodPick=r=>r.soc===true&&r.park==="cb"&&r.maint!=null&&r.total<=30000&&(geoOf(r)||[])[4]<=8;
+let PLAN=null,PMAP=null,ROAD={key:"",km:null},SHAPE={};try{PLAN=JSON.parse(localStorage.getItem("fh-plan"))}catch(e){}
+const savePlan=()=>{try{localStorage.setItem("fh-plan",JSON.stringify(PLAN))}catch(e){}};
+function planFlats(){const seen={};return ["u30","short"].flatMap(id=>TABS.find(t=>t.id===id).rows).map(rowObj).filter(r=>{const k=kOf(r);if(seen[k]||!pinOf(r))return false;return seen[k]=1})}
+const bestPicks=()=>planFlats().filter(r=>goodPick(r)||keyOf(r.url)==="7afa02b3").map(kOf);
+function planStops(){const m={};planFlats().forEach(r=>{const n=stopName(r);(m[n]=m[n]||{n,all:[]}).all.push(r)});
+  return Object.values(m).map(s=>{s.on=s.all.filter(r=>PLAN.on.includes(kOf(r)));s.ll=pinOf(s.on[0]||s.all[0]);s.done=s.on.length>0&&s.on.every(r=>(MARK[kOf(r)]||{}).v);return s})}
+// Road km between stops from the free OSRM server; straight line x1.35 until it answers. Only the office is ever sent as a start, never the user's location.
+const roadPts=st=>[OFFICE,...st.map(s=>s.ll)];
+const llKey=a=>a.map(p=>p.join()).join("|");
+function legKm(a,b){const K=ROAD.idx||{},i=K[a.join()],j=K[b.join()];const d=ROAD.km&&i!=null&&j!=null?ROAD.km[i][j]:null;return d!=null?d/1000:havKm(a,b)*1.35}
+async function loadRoads(st){const pts=roadPts(st),key=llKey(pts);if(ROAD.key===key)return;ROAD={key,km:null};
+  try{const j=await(await fetch("https://router.project-osrm.org/table/v1/driving/"+pts.map(p=>p[1]+","+p[0]).join(";")+"?annotations=distance")).json();
+    if(j.code==="Ok"&&ROAD.key===key){ROAD.km=j.distances;ROAD.idx=Object.fromEntries(pts.map((p,i)=>[p.join(),i]));if(cur==="plan")render()}}catch(e){}}
+const pathKm=(from,st)=>st.reduce((a,s,i)=>a+legKm(i?st[i-1].ll:from,s.ll),0);
+function bestOrder(from,st){let left=[...st],out=[],at=from; // shortest round trip, driven in the direction that visits the nearer stops first
+  const trip=o=>pathKm(from,o)+(o.length?legKm(o[o.length-1].ll,from):0);
+  while(left.length){left.sort((a,b)=>legKm(at,a.ll)-legKm(at,b.ll));const s=left.shift();out.push(s);at=s.ll}
+  for(let better=true;better;){better=false;const n=out.length,was=trip(out);
+    for(let i=0;i<n&&!better;i++)for(let j=0;j<n&&!better;j++){if(i===j)continue;
+      const mv=[...out],[x]=mv.splice(i,1);mv.splice(j,0,x);
+      const rv=i<j?[...out.slice(0,i),...out.slice(i,j+1).reverse(),...out.slice(j+1)]:mv;
+      for(const c of [mv,rv])if(trip(c)<was-.01){out=c;better=true;break}}}
+  return out.length>1&&legKm(from,out[out.length-1].ll)<legKm(from,out[0].ll)?out.reverse():out}
+function planRoute(st){const on=st.filter(s=>s.on.length),done=on.filter(s=>s.done),todo=on.filter(s=>!s.done);
+  if(!PLAN.order)return {done,todo:bestOrder(ORIGIN.ll,todo)};
+  const at=s=>{const i=PLAN.order.indexOf(s.n);return i<0?99:i};return {done,todo:todo.sort((a,b)=>at(a)-at(b))}}
+function gLinks(todo){const out=[];for(let i=0;i<todo.length;i+=10){const p=todo.slice(i,i+10).map(s=>s.ll.join()),o=i?todo[i-1].ll.join():ORIGIN.me?"":ORIGIN.ll.join(); // Google allows 9 stops + a destination per link
+    out.push("https://www.google.com/maps/dir/?api=1"+(o?"&origin="+o:"")+"&destination="+p.pop()+(p.length?"&waypoints="+p.join("%7C"):"")+"&travelmode=driving")}return out}
+const priceOf=r=>r.maint==null?inr(r.rent)+" + maint.":inr(r.total);
+const mins=km=>Math.max(1,Math.round(km*3)); // ponytail: about 20 km/h city traffic; Google Maps has the live time
+function planPanel(){
+  if(!PLAN||!PLAN.on)PLAN={on:bestPicks(),order:null};
+  const st=planStops(),{done,todo}=planRoute(st),km=pathKm(ORIGIN.ll,todo),nf=todo.reduce((a,s)=>a+s.on.length,0),links=gLinks(todo);
+  const start=ORIGIN.office?"Western Aqua office":ORIGIN.me?"your location":ORIGIN.label;
+  const flat=r=>`<li><span>${bhkOf(r)}BHK · ${r.sqft.toLocaleString("en-IN")} sqft · <b>${priceOf(r)}</b>${r.park==="cb"?"":" · ask bike"}${/call first/i.test(r.notes)?" · call first":""}</span><a href="${r.url}" target="_blank" rel="noopener">Listing</a></li>`;
+  const stop=(s,i)=>`<li class="stop${s.done?" done":""}"><span class="pin-top">${s.done?"✓":i+1}</span><div class="stop-b"><b class="stop-n">${esc(s.n)}</b>${s.done?"":`<small>${(k=>k.toFixed(1)+" km · about "+mins(k)+" min")(legKm(i?todo[i-1].ll:ORIGIN.ll,s.ll))} from ${i?"stop "+i:esc(start)}</small>`}<ul>${s.on.map(flat).join("")}</ul>
+    <div class="stop-a">${s.done?"":`<a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${s.ll.join()}&travelmode=driving" target="_blank" rel="noopener">Navigate</a>`}<button type="button" class="chipbtn" data-done="${esc(s.n)}">${s.done?"Undo":"✓ Visited"}</button>${s.done?"":`<button type="button" class="chipbtn" data-mv="${i},-1" aria-label="Move ${esc(s.n)} earlier"${i?"":" disabled"}>↑</button><button type="button" class="chipbtn" data-mv="${i},1" aria-label="Move ${esc(s.n)} later"${i<todo.length-1?"":" disabled"}>↓</button>`}</div></div><button type="button" class="stop-x" data-drop="${esc(s.n)}" aria-label="Remove ${esc(s.n)}">✕</button></li>`;
+  const sum=todo.length?`<b>${todo.length} stop${todo.length>1?"s":""} · ${nf} flat${nf>1?"s":""}</b> · about ${km.toFixed(0)} km and ${mins(km)} min of driving, starting from ${esc(start)}`:done.length?"<b>All stops visited 🎉</b>":"<b>No flats picked yet.</b> Tick some below, or tap a grey pin on the map.";
+  panel.innerHTML=`<div id="pmap" role="region" aria-label="Map of your visit plan"></div>
+  <div class="plan-sum"><p>${sum}</p>${todo.length?`<div class="stop-a">${links.map((u,i)=>`<a class="btn" href="${u}" target="_blank" rel="noopener">Open route in Google Maps${links.length>1?" ("+(i+1)+" of "+links.length+")":""}</a>`).join("")}<button type="button" class="chipbtn" id="planShare">${"Share plan"}</button>${PLAN.order?'<button type="button" class="chipbtn" id="planAuto">Back to shortest order</button>':""}</div>`:""}</div>
+  <div class="plan-cols"><section><h2 class="sec">Your stops, in order <small>${PLAN.order?"Your own order":"Shortest route, nearest first"}. Use ↑ ↓ to change it.</small></h2><ol class="stops">${done.map(stop).join("")}${todo.map(stop).join("")}</ol></section>
+  <section><h2 class="sec">Choose your flats <small>Tick what you want to visit. Shortlisted flats show here too.</small></h2>
+  <div class="mapbar">${[["best","Best matches"],["short","My shortlist"],["all","All"],["none","Clear"]].map(([v,l])=>`<button type="button" class="chipbtn" data-pick="${v}">${l}</button>`).join("")}</div>
+  ${st.map(s=>`<fieldset class="pick"><legend>${esc(s.n)}</legend>${s.all.map(r=>`<label><input type="checkbox" data-pk="${esc(kOf(r))}"${s.on.includes(r)?" checked":""}><span>${bhkOf(r)}BHK · ${r.sqft.toLocaleString("en-IN")} sqft · <b>${priceOf(r)}</b><small>${esc(r.name)} · ${(geoOf(r)||[])[4]??r.km} km from office${goodPick(r)?" · ✓ meets all 4":""}</small></span></label>`).join("")}</fieldset>`).join("")}</section></div>`;
+  const redo=()=>{savePlan();const y=scrollY;render();scrollTo(0,y)};
+  const setStop=(n,v)=>{const ks=st.find(s=>s.n===n).all.map(kOf);PLAN.on=PLAN.on.filter(k=>!ks.includes(k));if(v)PLAN.on.push(...ks)};
+  const all=(q,f)=>panel.querySelectorAll(q).forEach(b=>b.onclick=()=>f(b));
+  panel.querySelectorAll("[data-pk]").forEach(c=>c.onchange=()=>{PLAN.on=PLAN.on.filter(k=>k!==c.dataset.pk);if(c.checked)PLAN.on.push(c.dataset.pk);redo()});
+  all("[data-pick]",b=>{const v=b.dataset.pick;PLAN={order:null,on:v==="best"?bestPicks():v==="none"?[]:planFlats().filter(r=>v==="all"||(MARK[kOf(r)]||{}).s).map(kOf)};if(v==="short"&&!PLAN.on.length)toast("Your shortlist is empty – tap ♡ on a flat first");redo()});
+  all("[data-drop]",b=>{setStop(b.dataset.drop,false);redo()});
+  all("[data-mv]",b=>{const [i,d]=b.dataset.mv.split(",").map(Number),o=todo.map(s=>s.n);[o[i],o[i+d]]=[o[i+d],o[i]];PLAN.order=o;redo()});
+  all("[data-done]",b=>{const s=st.find(x=>x.n===b.dataset.done);if(!PLAN.order)PLAN.order=todo.map(x=>x.n);s.on.forEach(r=>{if(!!(MARK[kOf(r)]||{}).v===s.done)toggleMark(kOf(r),"v")});redo()});
+  all("#planAuto",()=>{PLAN.order=null;redo()});
+  all("#planShare",()=>shareOut("Flat visit plan",`Flat visit plan (${todo.length} stops)\n\n`+todo.map((s,i)=>`${i+1}. ${s.n}\n`+s.on.map(r=>`   ${bhkOf(r)}BHK ${priceOf(r)}: ${r.url}`).join("\n")).join("\n\n")+"\n\nRoute: "+links.join("\n")));
+  drawPlan(st,todo,done,n=>{setStop(n,true);redo()});loadRoads(st)}
+async function drawPlan(st,todo,done,add){
+  const el=document.getElementById("pmap");if(typeof L==="undefined"){el.innerHTML='<p class="maperr">The map needs an internet connection. Connect and reload the page.</p>';return}
+  const map=PMAP=L.map(el,{scrollWheelZoom:false});
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap · routes by OSRM"}).addTo(map);
+  const put=(ll,html,w,z)=>L.marker(ll,{icon:L.divIcon({className:"",html,iconSize:[w,26],iconAnchor:[w/2,13]}),zIndexOffset:z}).addTo(map);
+  put(ORIGIN.ll,ORIGIN.office?'<div class="pin-office">Start</div>':'<div class="pin-you">Start</div>',60,900).bindPopup("<b>Start</b><br>"+esc(ORIGIN.label));
+  const pop=(s,h)=>`<div class="pop"><b class="pop-n">${h}${esc(s.n)}</b>${(s.on.length?s.on:s.all).map(r=>`<div class="pop-l">${bhkOf(r)}BHK · ${priceOf(r)}</div>`).join("")}`;
+  st.filter(s=>!s.on.length).forEach(s=>{const d=document.createElement("div");d.innerHTML=pop(s,"")+'<div class="pop-a"><button type="button" class="btn">Add to plan</button></div></div>';d.querySelector("button").onclick=()=>add(s.n);put(s.ll,'<div class="pin-add">+</div>',26,0).bindPopup(d)});
+  done.forEach(s=>put(s.ll,'<div class="pin-top pin-done">✓</div>',26,300).bindPopup(pop(s,"Visited: ")+"</div>"));
+  todo.forEach((s,i)=>put(s.ll,`<div class="pin-top">${i+1}</div>`,26,600-i).bindPopup(pop(s,i+1+". ")+`<div class="pop-a"><a class="on" href="https://www.google.com/maps/dir/?api=1&destination=${s.ll.join()}&travelmode=driving" target="_blank" rel="noopener">Navigate</a></div></div>`));
+  map.fitBounds([ORIGIN.ll,...(todo.length?todo:st).map(s=>s.ll)],{padding:[28,28]});
+  if(!todo.length)return;
+  const line=(p,dash)=>L.polyline(p,{color:"#0f6b6e",weight:dash?3:5,opacity:.75,dashArray:dash?"6 8":null}).addTo(map);
+  const pts=[...(ORIGIN.office?[OFFICE]:[]),...todo.map(s=>s.ll)],key=llKey(pts);
+  if(!ORIGIN.office)line([ORIGIN.ll,todo[0].ll],true);
+  if(pts.length<2)return;
+  let g=SHAPE[key];const tmp=g?null:line(pts,true);
+  if(!g){try{const j=await(await fetch("https://router.project-osrm.org/route/v1/driving/"+pts.map(p=>p[1]+","+p[0]).join(";")+"?overview=full&geometries=geojson")).json();if(j.code==="Ok")g=SHAPE[key]=j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]])}catch(e){}}
+  if(g&&PMAP===map){if(tmp)tmp.remove();line(g)}}
 function render(){
   buildShort();
-  const SHORT={best:"🏆 Best now",u30:"💰 Under ₹30k gated",top:"⭐ Top picks",short:"♥ Shortlist",gc:"🏡 Gated communities",vsgc:"📍 Near Green City",kphb:"KPHB ✨",map:"🗺 Map",metro:"Near metro",verify:"Verify",edge:"Farther",soc:"Societies"};
-  const ORDER=["best","u30","top","short","gc","vsgc","kphb","two","twohalf","three","map","metro","verify","edge","soc"];
-  tabsEl.innerHTML=ORDER.map(id=>TABS.find(t=>t.id===id)).filter(Boolean).map(t=>`<button role="tab" id="tab-${t.id}" aria-selected="${t.id===cur}" data-id="${t.id}" aria-label="${t.label}"><span class="lbl-full">${t.label}</span><span class="lbl-short">${SHORT[t.id]||t.label}</span>${t.map?"":`<span class="count">${t.rows.length}</span>`}</button>`).join("");
+  if(PMAP){PMAP.remove();PMAP=null}
+  const SHORT={plan:"🧭 Visit plan",best:"🏆 Best now",u30:"💰 Under ₹30k gated",top:"⭐ Top picks",short:"♥ Shortlist",gc:"🏡 Gated communities",vsgc:"📍 Near Green City",kphb:"KPHB ✨",map:"🗺 Map",metro:"Near metro",verify:"Verify",edge:"Farther",soc:"Societies"};
+  const ORDER=["plan","best","u30","top","short","gc","vsgc","kphb","two","twohalf","three","map","metro","verify","edge","soc"];
+  tabsEl.innerHTML=ORDER.map(id=>TABS.find(t=>t.id===id)).filter(Boolean).map(t=>`<button role="tab" id="tab-${t.id}" aria-selected="${t.id===cur}" data-id="${t.id}" aria-label="${t.label}"><span class="lbl-full">${t.label}</span><span class="lbl-short">${SHORT[t.id]||t.label}</span>${t.map||t.plan?"":`<span class="count">${t.rows.length}</span>`}</button>`).join("");
   const on=tabsEl.querySelector('[aria-selected="true"]');if(on)tabsEl.scrollTo({left:on.offsetLeft-tabsEl.clientWidth/2+on.clientWidth/2,behavior:"smooth"});
   const t=TABS.find(x=>x.id===cur);
   const sel=`<label class="sortbar" for="sort">Sort by <select id="sort">${[["",cur==="top"?"Priority order":"Best first"],["total","Lowest price (all-in)"],["km",ORIGIN.office?"Nearest to office":"Nearest to you"],["sqft","Biggest first"],["posted","Newest first"]].map(([v,l])=>`<option value="${v}"${(sortKey||"")===v?" selected":""}>${l}</option>`).join("")}</select></label>`;
   if(t.map){panel.innerHTML=howBox(t)+mapPanel();panel.querySelectorAll(".chipbtn").forEach(b=>b.onclick=()=>{mapFilter=b.dataset.f;panel.querySelectorAll(".chipbtn").forEach(x=>x.classList.toggle("on",x===b));drawMap()});drawMap();return}
   if(LMAP){LMAP.remove();LMAP=null}
+  if(t.plan){planPanel();return}
   const hv=`<label class="hv"><input type="checkbox" id="hideViewed"${hideViewed?" checked":""}> Hide viewed</label>`;
   if(t.id==="short"&&!t.rows.length){panel.innerHTML=`<div class="empty"><b>Your shortlist is empty</b><p>Tap “♡ Shortlist” on any flat to save it here. Use “Mark as viewed” after you visit or call. Saved on this phone only.</p></div>`;return}
   panel.innerHTML=`${howBox(t)}${t.soc?"":`<div class="tools">${sel}${t.id==="short"?`<button type="button" id="shareAll" class="btn">${SHARE_ICON} Share shortlist</button>`:hv}</div>`}<div class="tablebox">${t.soc?socRows(t):listingRows(t)}</div>${t.soc?socCards(t):listingCards(t)}`;
